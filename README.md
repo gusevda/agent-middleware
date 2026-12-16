@@ -44,14 +44,16 @@ in your own nodes before calling a model. Attribution comes from `AIMessage.name
 1. An `AIMessage` named `X` stays unchanged.
 2. An `AIMessage` with another name or no name and any tool calls is dropped, text included,
    and its tool-call ids are remembered.
-3. An `AIMessage` with another name or no name and only text becomes a new `AIMessage` whose
-   content is the label applied to its text, keeping its `name` and `id`. Thinking blocks count
-   as text here but are left out of the label. With no name, the label says `another agent`
-   and a `UserWarning` is emitted at most once per call site.
+3. An `AIMessage` with another name or no name and text content becomes a new `AIMessage`
+   whose content is the label applied to its text, keeping its `name` and `id`. Text content
+   has some text and no blocks other than text and thinking (`thinking`, `redacted_thinking`,
+   `reasoning`); thinking blocks are left out of the label. With no name, the label says
+   `another agent` and a `UserWarning` is emitted at most once per call site.
 4. A `ToolMessage` answering a remembered call is dropped.
 5. Everything else passes through unchanged: user, system and summary messages, `ToolMessage`s
    for the agent's own calls, `ToolMessage`s whose call isn't in the list, and replies from
-   another agent with no tool calls whose content has a non-text block, such as an image.
+   another agent with no tool calls that aren't text content, such as an image, only thinking
+   blocks, or empty content.
 
 `label` is `"bracket"` (`[billing agent]: ...`) or a callable `(name, text) -> str`. A callable
 owns its own escaping. `view_for` never mutates its input and does not strip thinking blocks;

@@ -247,6 +247,98 @@ def test_no_warning_for_named_or_tool_call_messages() -> None:
     assert view == [history[0], AIMessage("[triage agent]: Hello.", name="triage", id="a1")]
 
 
+@pytest.mark.parametrize(
+    "content",
+    [
+        pytest.param([{"type": "redacted_thinking", "data": "opaque"}], id="redacted-thinking"),
+        pytest.param([{"type": "thinking", "thinking": "Hm.", "signature": "s"}], id="thinking"),
+        pytest.param([{"type": "reasoning", "reasoning": "Hm."}], id="reasoning"),
+        pytest.param([{"type": list[str]()}], id="list-type"),
+        pytest.param([{"type": {"kind": "text"}}], id="dict-type"),
+        pytest.param([{"type": None}], id="none-type"),
+        pytest.param([{"text": "No type."}], id="missing-type"),
+        pytest.param(
+            [{"type": "text", "text": "Hi."}, {"type": list[str]()}], id="text-and-list-type"
+        ),
+        pytest.param([{"type": "text", "text": list[str]()}], id="list-text"),
+        pytest.param([{"type": "text"}], id="missing-text"),
+        pytest.param("", id="empty-string"),
+        pytest.param([], id="empty-list"),
+    ],
+)
+@pytest.mark.parametrize("name", ["reports", None])
+def test_reply_without_text_passes_through(content: Any, name: str | None) -> None:
+    message = AIMessage(content=content, name=name, id="a1")
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        view = view_for("billing", [message])
+
+    assert len(view) == 1
+    assert view[0] is message
+
+
+def test_block_that_is_neither_str_nor_dict_passes_through() -> None:
+    # Validation rejects such a block, but `model_construct` and later mutation skip it.
+    message = AIMessage.model_construct(
+        content=cast("Any", [{"type": "text", "text": "Hi."}, 7, ["nested"]]),
+        name="reports",
+        id="a1",
+        tool_calls=[],
+        invalid_tool_calls=[],
+    )
+
+    view = view_for("billing", [message])
+
+    assert len(view) == 1
+    assert view[0] is message
+
+
+def test_tool_call_ids_that_are_not_strings_do_not_raise() -> None:
+    # Validation rejects such ids, but `model_construct` and later mutation skip it.
+    call = AIMessage.model_construct(
+        content="",
+        name="reports",
+        id="a1",
+        tool_calls=[
+            {"type": "tool_call", "name": "chart", "args": {}, "id": cast("Any", [])},
+            cast("Any", "not a call"),
+        ],
+        invalid_tool_calls=[
+            {"type": "invalid_tool_call", "name": None, "args": None, "id": cast("Any", {})}
+        ],
+    )
+    result = ToolMessage.model_construct(content="Done.", tool_call_id=cast("Any", []), id="t1")
+
+    view = view_for("billing", [call, result])
+
+    assert len(view) == 1
+    assert view[0] is result
+
+
+@pytest.mark.parametrize(
+    ("content", "text"),
+    [
+        pytest.param("Hi.", "Hi.", id="string"),
+        pytest.param(["Hi."], "Hi.", id="string-item"),
+        pytest.param(
+            [{"type": "redacted_thinking", "data": "opaque"}, {"type": "text", "text": "Hi."}],
+            "Hi.",
+            id="redacted-thinking-and-text",
+        ),
+        pytest.param(
+            [{"type": "reasoning", "reasoning": "Hm."}, {"type": "text", "text": "Hi."}],
+            "Hi.",
+            id="reasoning-and-text",
+        ),
+    ],
+)
+def test_reply_with_text_is_relabelled(content: Any, text: str) -> None:
+    view = view_for("billing", [AIMessage(content=content, name="reports", id="a1")])
+
+    assert view == [AIMessage(f"[reports agent]: {text}", name="reports", id="a1")]
+
+
 def test_rejects_unknown_label() -> None:
     with pytest.raises(ValueError, match="bracket"):
         view_for("billing", [], label=cast("Any", "xml"))

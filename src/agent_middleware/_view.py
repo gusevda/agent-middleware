@@ -6,7 +6,7 @@ import inspect
 import threading
 import warnings
 from collections.abc import Callable, Sequence
-from typing import Literal, TypeAlias
+from typing import Literal, TypeAlias, cast
 
 from langchain_core.messages import AIMessage, AnyMessage, ToolMessage
 
@@ -16,11 +16,12 @@ Label: TypeAlias = Literal["bracket"] | Callable[[str, str], str]
 UNNAMED_AGENT = "another agent"
 """Who an `AIMessage` with no `name` is attributed to. A callable label gets it as the name."""
 
-_TEXT_BLOCK_TYPES = frozenset({"text", "thinking", "redacted_thinking", "reasoning"})
-"""Content block types a reply may have and still count as text only for rule 3.
+_THINKING_BLOCK_TYPES = frozenset({"thinking", "redacted_thinking", "reasoning"})
+"""Block types a text reply may have besides text. They are left out of the label.
 
-Thinking and reasoning blocks are not part of the label; any other block type (an image,
-for example) makes the reply pass through unchanged.
+A reply needs at least one text block as well; thinking alone is not text. Any other block
+(an image, a block whose `type` is not a string, a text block whose `text` is not a string)
+makes the reply pass through unchanged.
 """
 
 _warned_call_sites: set[tuple[str, int]] = set()
@@ -28,13 +29,40 @@ _warned_call_sites: set[tuple[str, int]] = set()
 _warned_call_sites_lock = threading.Lock()
 
 
-def _is_text_only(message: AIMessage) -> bool:
-    content = message.content
+def _block_kind(block: object) -> Literal["text", "thinking", "other"]:
+    """Classify one content block. Its fields are checked before use: content is untrusted."""
+    if isinstance(block, str):
+        return "text"
+    if not isinstance(block, dict):
+        return "other"
+    fields = cast("dict[object, object]", block)
+    block_type = fields.get("type")
+    if not isinstance(block_type, str):
+        return "other"
+    if block_type == "text":
+        return "text" if isinstance(fields.get("text"), str) else "other"
+    if block_type in _THINKING_BLOCK_TYPES:
+        return "thinking"
+    return "other"
+
+
+def _is_text_reply(message: AIMessage) -> bool:
+    """Return whether rule 3 applies: some text, and nothing but text and thinking blocks."""
+    content = cast("object", message.content)
     if isinstance(content, str):
-        return True
-    return all(
-        isinstance(block, str) or block.get("type") in _TEXT_BLOCK_TYPES for block in content
-    )
+        return content != ""
+    if not isinstance(content, list):
+        return False
+    kinds = [_block_kind(block) for block in cast("list[object]", content)]
+    return "text" in kinds and "other" not in kinds
+
+
+def _call_id(call: object) -> str | None:
+    """Return a tool call's id if it is a string. The id is hashed, so it is checked first."""
+    if not isinstance(call, dict):
+        return None
+    call_id = cast("dict[object, object]", call).get("id")
+    return call_id if isinstance(call_id, str) else None
 
 
 def _first_warning_at_call_site() -> bool:
@@ -83,14 +111,12 @@ def _build_view(
                 view.append(message)
                 continue
             if message.tool_calls or message.invalid_tool_calls:
-                for call in message.tool_calls:
-                    if call["id"] is not None:
-                        dropped_call_ids.add(call["id"])
-                for call in message.invalid_tool_calls:
-                    if call["id"] is not None:
-                        dropped_call_ids.add(call["id"])
+                for call in [*message.tool_calls, *message.invalid_tool_calls]:
+                    call_id = _call_id(call)
+                    if call_id is not None:
+                        dropped_call_ids.add(call_id)
                 continue
-            if not _is_text_only(message):
+            if not _is_text_reply(message):
                 view.append(message)
                 continue
             if message.name is None:
@@ -103,8 +129,10 @@ def _build_view(
                 )
             )
             continue
-        if isinstance(message, ToolMessage) and message.tool_call_id in dropped_call_ids:
-            continue
+        if isinstance(message, ToolMessage):
+            tool_call_id = cast("object", message.tool_call_id)
+            if isinstance(tool_call_id, str) and tool_call_id in dropped_call_ids:
+                continue
         view.append(message)
 
     return view, unnamed_ids
@@ -129,14 +157,18 @@ def view_for(
     1. An `AIMessage` named `agent_name` stays unchanged.
     2. An `AIMessage` with another name or no name and any tool calls is dropped, text
        included, and its tool-call ids are remembered.
-    3. An `AIMessage` with another name or no name and only text becomes a new `AIMessage`
-       whose content is the label applied to its text. It keeps its `name` and `id`. Thinking
-       and reasoning blocks count as text here but are left out of the label. With no name,
-       the label says `another agent`, and a `UserWarning` is emitted at most once per call
-       site of `view_for`, whatever the message ids.
+    3. An `AIMessage` with another name or no name and text content becomes a new
+       `AIMessage` whose content is the label applied to its text. It keeps its `name` and
+       `id`. Text content means at least one piece of text (a non-empty string content, a
+       string item, or a `text` block whose `text` is a string) and no blocks other than
+       text, `thinking`, `redacted_thinking` and `reasoning`; thinking and reasoning blocks
+       are left out of the label. With no name, the label says `another agent`, and a
+       `UserWarning` is emitted at most once per call site of `view_for`, whatever the
+       message ids.
     4. A `ToolMessage` answering a remembered call is dropped.
     5. Everything else passes through unchanged, including a reply from another agent with
-       no tool calls whose content has any non-text block, such as an image.
+       no tool calls that is not text content: one with an image or any other block, a block
+       whose `type` is not a string, only thinking blocks, or empty content.
 
     `label` is `"bracket"` (`[<name> agent]: <text>`) or a callable `(name, text) -> str`.
     The function is pure: it returns a new list and never mutates its input. It does not
