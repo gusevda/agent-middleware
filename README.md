@@ -351,6 +351,47 @@ These are not handled by the package, but they come up with the same graphs.
   [Fix a thinking block bound to a different conversation](https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/fix-bound-to-a-different-conversation)
   explains the error and the `drop_block` setting.
 
+## Development
+
+`uv sync`, then `uv run pytest` runs the free test suite. No test in it calls a real model.
+
+### Paid real-model tests
+
+`tests/live/` holds tests that call Claude Haiku 5.5 (`claude-haiku-5-5`) through the real
+API, with adaptive thinking at high effort (Haiku 5.5 takes adaptive thinking only, not a
+thinking budget). They are skipped unless both `AGENT_MIDDLEWARE_LIVE=1` and
+`ANTHROPIC_API_KEY` are set, so CI and a plain `uv run pytest` show them as skipped. The
+maintainer runs them by hand before a release:
+
+```sh
+AGENT_MIDDLEWARE_LIVE=1 ANTHROPIC_API_KEY=... uv run pytest tests/live -v -rs
+```
+
+They run:
+
+- the three handoff regressions as real multi-turn conversations in the example graph: the
+  thinking-signature 400 when billing hands back to triage, agents claiming each other's
+  actions, and the double handoff;
+- `examples/handoff_graph.py` end to end, as the quickstart runs it;
+- the single-agent step change twice: without `StripThinkingMiddleware` it expects the 400,
+  and with it, no 400.
+
+The assertions check structure (which tools were called, how many transfers, that no error
+was raised, what each request to the model held), not the model's words. A failure that starts
+with `INCONCLUSIVE` means the model didn't think on the turn the test needed, so the run proved
+nothing; run it again. A failure that starts with `STEP-CHANGE 400 DID NOT REPRODUCE` means the
+API accepted a thinking block after the step change, so the reason given above for
+`StripThinkingMiddleware` needs revisiting before a release.
+
+**Cost, as an estimate.** A run makes about 25 model calls: about 5 for each of the two
+billing-and-back tests and the example, 4 for the double handoff, and 3 for each step-change
+test. Assuming about 1,500 input tokens
+and 1,000 output tokens (thinking included) per call, that is about 40,000 input and 25,000
+output tokens. At Haiku 5.5's public price for prompts up to 100,000 tokens ($0.10 per million
+input tokens, $0.50 per million output tokens), one run costs about $0.02, and stays under
+$0.10 even if the token estimate is off by a factor of four. Check the usage page of your
+Anthropic Console for the real figure.
+
 ## Exit plan
 
 If LangChain ships an equivalent built-in middleware, the matching class here will be

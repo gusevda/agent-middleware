@@ -41,6 +41,9 @@ pythonVersion = "3.10"
 testpaths = ["tests"]
 asyncio_mode = "strict"
 asyncio_default_fixture_loop_scope = "function"
+markers = [
+    "live: paid real-model test, skipped unless AGENT_MIDDLEWARE_LIVE=1 and ANTHROPIC_API_KEY are set",
+]
 
 [dependency-groups]
 dev = [
