@@ -33,3 +33,32 @@ agent = create_agent(
 
 The pure function `strip_thinking(messages)` does the same to any message list and returns
 copies, never mutating its input.
+
+## view_for
+
+`view_for(agent_name, messages, *, label="bracket")` returns one agent's **agent view** of a
+message history shared by several agents, for example in a LangGraph handoff graph. Call it
+in your own nodes before calling a model. Attribution comes from `AIMessage.name`, which
+`create_agent(name=...)` sets. Rules, in order, for the agent `X`:
+
+1. An `AIMessage` named `X` stays unchanged.
+2. An `AIMessage` with another name or no name and any tool calls is dropped, text included,
+   and its tool-call ids are remembered.
+3. An `AIMessage` with another name or no name and only text becomes a new `AIMessage` whose
+   content is the label applied to its text, keeping its `name` and `id`. With no name, the
+   label says `another agent` and one `UserWarning` is emitted.
+4. A `ToolMessage` answering a remembered call is dropped.
+5. Everything else passes through unchanged: user, system and summary messages, `ToolMessage`s
+   for the agent's own calls, and `ToolMessage`s whose call isn't in the list.
+
+`label` is `"bracket"` (`[billing agent]: ...`) or a callable `(name, text) -> str`. A callable
+owns its own escaping. `view_for` never mutates its input and does not strip thinking blocks;
+combine it with `strip_thinking` for that:
+
+```python
+from agent_middleware import strip_thinking, view_for
+
+messages = strip_thinking(view_for("billing", state["messages"]))
+```
+
+The expected views live as language-neutral JSON in `tests/fixtures/agent_view/`.

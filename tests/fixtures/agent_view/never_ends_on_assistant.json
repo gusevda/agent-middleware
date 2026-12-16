@@ -1,0 +1,27 @@
+{
+  "description": "The view never ends on an assistant message. Triage's last message has text and a transfer call, so it is dropped whole, text included, and billing's view ends on the user's message.",
+  "label": "bracket",
+  "history": [
+    {"type": "human", "id": "h1", "content": "Hi."},
+    {"type": "ai", "id": "a1", "name": "triage", "content": "Hello, how can I help?"},
+    {"type": "human", "id": "h2", "content": "I need an invoice copy."},
+    {
+      "type": "ai",
+      "id": "a2",
+      "name": "triage",
+      "content": "Billing can send that. Transferring you now.",
+      "tool_calls": [{"id": "call_t1", "name": "transfer_to_billing", "args": {}}]
+    },
+    {"type": "tool", "id": "t1", "tool_call_id": "call_t1", "content": "Transferred to billing."}
+  ],
+  "views": {
+    "billing": {
+      "warnings": 0,
+      "view": [
+        {"type": "human", "id": "h1", "content": "Hi."},
+        {"type": "ai", "id": "a1", "name": "triage", "content": "[triage agent]: Hello, how can I help?"},
+        {"type": "human", "id": "h2", "content": "I need an invoice copy."}
+      ]
+    }
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "description": "Unnamed messages. An unnamed text-only AIMessage is labelled 'another agent' (one warning per call, however many there are); an unnamed AIMessage with tool calls is dropped with its result; the unnamed summary HumanMessage (with and without the lc_source marker) and an unnamed user message pass through unchanged.",
+  "label": "bracket",
+  "history": [
+    {"type": "system", "id": "s1", "content": "You are a support agent."},
+    {
+      "type": "human",
+      "id": "sum1",
+      "content": "Here is a summary of the conversation to date:\n\nThe user asked about a double charge.",
+      "additional_kwargs": {"lc_source": "summarization"}
+    },
+    {"type": "human", "id": "sum2", "content": "Here is a summary of the conversation to date:\n\nThe user asked about an invoice."},
+    {"type": "human", "id": "h1", "content": "Is anyone there?"},
+    {"type": "ai", "id": "u1", "content": "Yes, I am here."},
+    {
+      "type": "ai",
+      "id": "u2",
+      "content": "Looking that up.",
+      "tool_calls": [{"id": "call_u1", "name": "lookup_account", "args": {}}]
+    },
+    {"type": "tool", "id": "t1", "tool_call_id": "call_u1", "content": "Account 42 found."},
+    {"type": "ai", "id": "u3", "content": "Your account is fine."}
+  ],
+  "views": {
+    "billing": {
+      "warnings": 1,
+      "view": [
+        {"type": "system", "id": "s1", "content": "You are a support agent."},
+        {
+          "type": "human",
+          "id": "sum1",
+          "content": "Here is a summary of the conversation to date:\n\nThe user asked about a double charge.",
+          "additional_kwargs": {"lc_source": "summarization"}
+        },
+        {"type": "human", "id": "sum2", "content": "Here is a summary of the conversation to date:\n\nThe user asked about an invoice."},
+        {"type": "human", "id": "h1", "content": "Is anyone there?"},
+        {"type": "ai", "id": "u1", "content": "[another agent]: Yes, I am here."},
+        {"type": "ai", "id": "u3", "content": "[another agent]: Your account is fine."}
+      ]
+    }
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "description": "Two parallel tool calls from another agent. Billing's message with both calls and both results are dropped from triage's view; billing's own view keeps them all.",
+  "label": "bracket",
+  "history": [
+    {"type": "human", "id": "h1", "content": "Refund my last invoice."},
+    {
+      "type": "ai",
+      "id": "a1",
+      "name": "billing",
+      "content": "Checking the invoice and issuing the refund.",
+      "tool_calls": [
+        {"id": "call_b1", "name": "lookup_invoice", "args": {"invoice": "INV-1"}},
+        {"id": "call_b2", "name": "issue_refund", "args": {"invoice": "INV-1"}}
+      ]
+    },
+    {"type": "tool", "id": "t1", "tool_call_id": "call_b1", "content": "INV-1: 20 EUR."},
+    {"type": "tool", "id": "t2", "tool_call_id": "call_b2", "content": "Refund issued."},
+    {"type": "ai", "id": "a2", "name": "billing", "content": "Your 20 EUR refund is on its way."},
+    {"type": "human", "id": "h2", "content": "Thanks. Can I also change my password?"}
+  ],
+  "views": {
+    "triage": {
+      "warnings": 0,
+      "view": [
+        {"type": "human", "id": "h1", "content": "Refund my last invoice."},
+        {"type": "ai", "id": "a2", "name": "billing", "content": "[billing agent]: Your 20 EUR refund is on its way."},
+        {"type": "human", "id": "h2", "content": "Thanks. Can I also change my password?"}
+      ]
+    },
+    "billing": {
+      "warnings": 0,
+      "view": [
+        {"type": "human", "id": "h1", "content": "Refund my last invoice."},
+        {
+          "type": "ai",
+          "id": "a1",
+          "name": "billing",
+          "content": "Checking the invoice and issuing the refund.",
+          "tool_calls": [
+            {"id": "call_b1", "name": "lookup_invoice", "args": {"invoice": "INV-1"}},
+            {"id": "call_b2", "name": "issue_refund", "args": {"invoice": "INV-1"}}
+          ]
+        },
+        {"type": "tool", "id": "t1", "tool_call_id": "call_b1", "content": "INV-1: 20 EUR."},
+        {"type": "tool", "id": "t2", "tool_call_id": "call_b2", "content": "Refund issued."},
+        {"type": "ai", "id": "a2", "name": "billing", "content": "Your 20 EUR refund is on its way."},
+        {"type": "human", "id": "h2", "content": "Thanks. Can I also change my password?"}
+      ]
+    }
+  }
+}

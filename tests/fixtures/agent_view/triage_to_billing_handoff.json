@@ -1,0 +1,40 @@
+{
+  "description": "Simple triage to billing handoff. Triage's transfer call and its result are dropped from billing's view; billing's plain reply is labelled in triage's view.",
+  "label": "bracket",
+  "history": [
+    {"type": "human", "id": "h1", "content": "I was charged twice for my order."},
+    {
+      "type": "ai",
+      "id": "a1",
+      "name": "triage",
+      "content": "Let me transfer you to billing.",
+      "tool_calls": [{"id": "call_t1", "name": "transfer_to_billing", "args": {}}]
+    },
+    {"type": "tool", "id": "t1", "tool_call_id": "call_t1", "content": "Transferred to billing."},
+    {"type": "ai", "id": "a2", "name": "billing", "content": "I can see two charges. I will look into it."}
+  ],
+  "views": {
+    "triage": {
+      "warnings": 0,
+      "view": [
+        {"type": "human", "id": "h1", "content": "I was charged twice for my order."},
+        {
+          "type": "ai",
+          "id": "a1",
+          "name": "triage",
+          "content": "Let me transfer you to billing.",
+          "tool_calls": [{"id": "call_t1", "name": "transfer_to_billing", "args": {}}]
+        },
+        {"type": "tool", "id": "t1", "tool_call_id": "call_t1", "content": "Transferred to billing."},
+        {"type": "ai", "id": "a2", "name": "billing", "content": "[billing agent]: I can see two charges. I will look into it."}
+      ]
+    },
+    "billing": {
+      "warnings": 0,
+      "view": [
+        {"type": "human", "id": "h1", "content": "I was charged twice for my order."},
+        {"type": "ai", "id": "a2", "name": "billing", "content": "I can see two charges. I will look into it."}
+      ]
+    }
+  }
+}

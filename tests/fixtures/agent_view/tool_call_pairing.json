@@ -1,0 +1,72 @@
+{
+  "description": "Tool-call pairing. Each agent keeps its own calls with their results and loses the other agent's calls with all their results, so no view has an unanswered call or an orphan result.",
+  "label": "bracket",
+  "history": [
+    {"type": "human", "id": "h1", "content": "My refund never arrived."},
+    {
+      "type": "ai",
+      "id": "a1",
+      "name": "triage",
+      "content": "",
+      "tool_calls": [{"id": "call_t1", "name": "lookup_account", "args": {"email": "user@example.com"}}]
+    },
+    {"type": "tool", "id": "t1", "tool_call_id": "call_t1", "content": "Account 42 found."},
+    {
+      "type": "ai",
+      "id": "a2",
+      "name": "triage",
+      "content": "",
+      "tool_calls": [{"id": "call_t2", "name": "transfer_to_billing", "args": {}}]
+    },
+    {"type": "tool", "id": "t2", "tool_call_id": "call_t2", "content": "Transferred to billing."},
+    {
+      "type": "ai",
+      "id": "a3",
+      "name": "billing",
+      "content": "",
+      "tool_calls": [{"id": "call_b1", "name": "issue_refund", "args": {"account": 42}}]
+    },
+    {"type": "tool", "id": "t3", "tool_call_id": "call_b1", "content": "Refund issued."},
+    {"type": "ai", "id": "a4", "name": "billing", "content": "Your refund has been issued again."}
+  ],
+  "views": {
+    "triage": {
+      "warnings": 0,
+      "view": [
+        {"type": "human", "id": "h1", "content": "My refund never arrived."},
+        {
+          "type": "ai",
+          "id": "a1",
+          "name": "triage",
+          "content": "",
+          "tool_calls": [{"id": "call_t1", "name": "lookup_account", "args": {"email": "user@example.com"}}]
+        },
+        {"type": "tool", "id": "t1", "tool_call_id": "call_t1", "content": "Account 42 found."},
+        {
+          "type": "ai",
+          "id": "a2",
+          "name": "triage",
+          "content": "",
+          "tool_calls": [{"id": "call_t2", "name": "transfer_to_billing", "args": {}}]
+        },
+        {"type": "tool", "id": "t2", "tool_call_id": "call_t2", "content": "Transferred to billing."},
+        {"type": "ai", "id": "a4", "name": "billing", "content": "[billing agent]: Your refund has been issued again."}
+      ]
+    },
+    "billing": {
+      "warnings": 0,
+      "view": [
+        {"type": "human", "id": "h1", "content": "My refund never arrived."},
+        {
+          "type": "ai",
+          "id": "a3",
+          "name": "billing",
+          "content": "",
+          "tool_calls": [{"id": "call_b1", "name": "issue_refund", "args": {"account": 42}}]
+        },
+        {"type": "tool", "id": "t3", "tool_call_id": "call_b1", "content": "Refund issued."},
+        {"type": "ai", "id": "a4", "name": "billing", "content": "Your refund has been issued again."}
+      ]
+    }
+  }
+}

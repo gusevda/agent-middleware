@@ -1,0 +1,41 @@
+{
+  "description": "Everything else passes through unchanged: system messages, the agent's own messages with their tool results, and an orphan tool result whose call is not in the history.",
+  "label": "bracket",
+  "history": [
+    {"type": "system", "id": "s1", "content": "You are billing."},
+    {"type": "tool", "id": "t0", "tool_call_id": "call_gone", "content": "Result of a call that was trimmed away."},
+    {"type": "human", "id": "h1", "content": "Refund INV-1."},
+    {
+      "type": "ai",
+      "id": "a1",
+      "name": "billing",
+      "content": [
+        {"type": "thinking", "thinking": "Refund it.", "signature": "sig-1"},
+        {"type": "text", "text": "Refunding."}
+      ],
+      "tool_calls": [{"id": "call_b1", "name": "issue_refund", "args": {"invoice": "INV-1"}}]
+    },
+    {"type": "tool", "id": "t1", "tool_call_id": "call_b1", "content": "Refund issued."}
+  ],
+  "views": {
+    "billing": {
+      "warnings": 0,
+      "view": [
+        {"type": "system", "id": "s1", "content": "You are billing."},
+        {"type": "tool", "id": "t0", "tool_call_id": "call_gone", "content": "Result of a call that was trimmed away."},
+        {"type": "human", "id": "h1", "content": "Refund INV-1."},
+        {
+          "type": "ai",
+          "id": "a1",
+          "name": "billing",
+          "content": [
+            {"type": "thinking", "thinking": "Refund it.", "signature": "sig-1"},
+            {"type": "text", "text": "Refunding."}
+          ],
+          "tool_calls": [{"id": "call_b1", "name": "issue_refund", "args": {"invoice": "INV-1"}}]
+        },
+        {"type": "tool", "id": "t1", "tool_call_id": "call_b1", "content": "Refund issued."}
+      ]
+    }
+  }
+}
