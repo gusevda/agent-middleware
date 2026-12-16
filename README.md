@@ -11,9 +11,12 @@ pip install agent-middleware
 
 ## StripThinkingMiddleware
 
-Removes every Anthropic `thinking` and `redacted_thinking` content block from the messages
-each model call sees. Graph state is left untouched, so checkpoints and logs keep the full
-history.
+Removes every thinking content block from the messages each model call sees: Anthropic's
+`thinking` and `redacted_thinking` blocks, and LangChain's standard `reasoning` block. A
+message produced with `output_version="v1"` stores Anthropic thinking as a `reasoning` block
+with the signature in `extras`, and `langchain_anthropic` sends it back to the API as a signed
+`thinking` block, so it is removed too. Graph state is left untouched, so checkpoints and logs
+keep the full history.
 
 Use it with the single-agent handoff pattern, where a step-config middleware swaps the system
 prompt and tools: a thinking block from an earlier step is bound to that step's prompt and

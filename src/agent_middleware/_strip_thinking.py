@@ -8,18 +8,21 @@ from typing import Any, cast
 from langchain.agents.middleware import AgentMiddleware, ModelRequest, ModelResponse
 from langchain_core.messages import AIMessage, AnyMessage
 
-_THINKING_BLOCK_TYPES = frozenset({"thinking", "redacted_thinking"})
+from agent_middleware._blocks import THINKING_BLOCK_TYPES
 
 
 def _is_thinking_block(block: object) -> bool:
     if not isinstance(block, dict):
         return False
     block_type = cast("dict[str, Any]", block).get("type")
-    return isinstance(block_type, str) and block_type in _THINKING_BLOCK_TYPES
+    return isinstance(block_type, str) and block_type in THINKING_BLOCK_TYPES
 
 
 def strip_thinking(messages: Sequence[AnyMessage]) -> list[AnyMessage]:
-    """Return the messages with every `thinking` and `redacted_thinking` block removed.
+    """Return the messages with every thinking block removed.
+
+    Thinking blocks are `thinking`, `redacted_thinking` and LangChain's standard `reasoning`
+    block, which `langchain_anthropic` sends to the API as a signed `thinking` block.
 
     Only `AIMessage`s with list content are changed. Each changed message is a copy; the
     input messages and their content lists are never mutated.

@@ -96,5 +96,24 @@ def test_keeps_blocks_with_a_non_string_type() -> None:
     assert result.content == [odd, TEXT]
 
 
+def test_removes_reasoning_blocks() -> None:
+    reasoning = {"type": "reasoning", "reasoning": "Check the order.", "extras": {"signature": "s"}}
+    message = AIMessage(content=[reasoning, TEXT])
+
+    [result] = strip_thinking([message])
+
+    assert result.content == [TEXT]
+
+
+def test_removes_reasoning_blocks_with_odd_fields() -> None:
+    # Only `type` is read, so fields of the wrong type cannot make it raise.
+    odd: dict[str, Any] = {"type": "reasoning", "reasoning": 42, "extras": ["not", "a", "dict"]}
+    message = AIMessage(content=[odd, TEXT])
+
+    [result] = strip_thinking([message])
+
+    assert result.content == [TEXT]
+
+
 def test_empty_list() -> None:
     assert strip_thinking([]) == []

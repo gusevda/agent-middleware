@@ -11,19 +11,13 @@ from typing import Any, Literal, TypeAlias, cast
 
 from langchain_core.messages import AIMessage, AnyMessage, ToolMessage
 
+from agent_middleware._blocks import THINKING_BLOCK_TYPES
+
 Label: TypeAlias = Literal["bracket"] | Callable[[str, str], str]
 """How another agent's reply is labelled: `"bracket"` or a callable `(name, text) -> str`."""
 
 UNNAMED_AGENT = "another agent"
 """Who an `AIMessage` with no `name` is attributed to. A callable label gets it as the name."""
-
-_THINKING_BLOCK_TYPES = frozenset({"thinking", "redacted_thinking", "reasoning"})
-"""Block types a text reply may have besides text. They are left out of the label and kept.
-
-A reply needs at least one text block as well; thinking alone is not text. Any other block
-(an image, a block whose `type` is not a string, a text block whose `text` is not a string)
-makes the reply pass through unchanged.
-"""
 
 _warned_call_sites: set[tuple[str, int]] = set()
 """Call sites `(filename, lineno)` that have already had the unnamed-`AIMessage` warning."""
@@ -31,7 +25,13 @@ _warned_call_sites_lock = threading.Lock()
 
 
 def _block_kind(block: object) -> Literal["text", "thinking", "other"]:
-    """Classify one content block. Its fields are checked before use: content is untrusted."""
+    """Classify one content block. Its fields are checked before use: content is untrusted.
+
+    A text reply may have thinking blocks (`THINKING_BLOCK_TYPES`) besides text; they are left
+    out of the label and kept. A reply needs at least one text block as well; thinking alone
+    is not text. Any other block (an image, a block whose `type` is not a string, a text block
+    whose `text` is not a string) makes the reply pass through unchanged.
+    """
     if isinstance(block, str):
         return "text"
     if not isinstance(block, dict):
@@ -42,7 +42,7 @@ def _block_kind(block: object) -> Literal["text", "thinking", "other"]:
         return "other"
     if block_type == "text":
         return "text" if isinstance(fields.get("text"), str) else "other"
-    if block_type in _THINKING_BLOCK_TYPES:
+    if block_type in THINKING_BLOCK_TYPES:
         return "thinking"
     return "other"
 
