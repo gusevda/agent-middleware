@@ -18,16 +18,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Lowest supported Python with the minimum supported langchain.
-          # langgraph-prebuilt 1.0.9 and later import a name that the langgraph version
-          # langchain 1.1.3 allows does not have, so it is held below 1.0.9 here.
+          # Lowest supported Python with the minimum supported langchain. Earlier langchain
+          # releases resolve to a langgraph-prebuilt that fails to import on a clean install.
           - python: "3.10"
-            langchain: "1.1.3"
-            install: "'langchain==1.1.3' 'langgraph-prebuilt<1.0.9'"
+            langchain: "1.2.11"
+            requirement: "langchain==1.2.11"
           # Latest Python with the latest langchain in the supported range.
           - python: "3.15"
             langchain: "latest"
-            install: "--upgrade 'langchain>=1.1.3,<2'"
+            requirement: "langchain>=1.2.11,<2"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -37,11 +36,19 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
 
+      # Install the package the way a user would, with no lockfile and no extra pins, and
+      # check that it imports.
+      - name: Import from a clean install
+        run: >-
+          uv run --isolated --no-project --python ${{ matrix.python }}
+          --with . --with "${{ matrix.requirement }}"
+          python -c "import agent_middleware"
+
       - name: Install the locked environment
         run: uv sync --locked
 
       - name: Install langchain ${{ matrix.langchain }}
-        run: uv pip install --python .venv ${{ matrix.install }}
+        run: uv pip install --python .venv --upgrade "${{ matrix.requirement }}"
 
       - name: Show versions
         run: uv run --no-sync python -c "import sys, langchain; print(sys.version, langchain.__version__)"

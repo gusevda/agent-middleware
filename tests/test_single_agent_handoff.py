@@ -64,8 +64,7 @@ class StepConfigMiddleware(AgentMiddleware):
     state_schema = SupportState
 
     def _configure(self, request: ModelRequest) -> ModelRequest:
-        # langchain 1.1.3 types `state` as a bare generic, which strict mode reports.
-        state = cast("dict[str, Any]", request.state)  # pyright: ignore[reportUnknownMemberType]
+        state = cast("dict[str, Any]", request.state)
         step = str(state.get("current_step", "triage"))
         prompt, tools = STEPS[step]
         return request.override(system_message=SystemMessage(prompt), tools=list(tools))
@@ -104,8 +103,7 @@ def _agent(model: RecordingFakeModel, *, strip: bool) -> Any:
     middleware: list[AgentMiddleware[Any, Any]] = [StepConfigMiddleware()]
     if strip:
         middleware.append(StripThinkingMiddleware())
-    # Under langchain 1.1.3 the compiled graph's state type is partially unknown.
-    agent: Any = create_agent(model, tools=TOOLS, middleware=middleware)  # pyright: ignore[reportUnknownVariableType]
+    agent: Any = create_agent(model, tools=TOOLS, middleware=middleware)
     return agent
 
 
