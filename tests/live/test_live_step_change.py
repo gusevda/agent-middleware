@@ -15,7 +15,6 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Annotated, Any, cast
 
-import anthropic
 import pytest
 
 # The library's own signature mentions an unparameterized generic, which strict mode reports.
@@ -28,7 +27,14 @@ from langgraph.types import Command
 from typing_extensions import NotRequired
 
 from agent_middleware import StripThinkingMiddleware
-from tests.live.support import RequestRecorder, thinking_blocks, thinking_model, tool_call_names
+from tests.live.support import (
+    RequestRecorder,
+    StepChange,
+    classify_step_change,
+    thinking_blocks,
+    thinking_model,
+    tool_call_names,
+)
 
 pytestmark = pytest.mark.live
 
@@ -50,8 +56,9 @@ C1_NOT_REPRODUCED = (
     "StripThinkingMiddleware and the README's wording can be revisited."
 )
 INCONCLUSIVE = (
-    "INCONCLUSIVE: no thinking block was sent to the model after the step change (the model did "
-    "not think before transferring), so this run could not show the 400. Rerun the test."
+    "INCONCLUSIVE: the first request after the step change did not carry a thinking block on "
+    "triage's transfer (the model did not think before transferring), so this run could not "
+    "show the 400. Rerun the test."
 )
 
 
@@ -107,30 +114,31 @@ def _run(*, strip: bool, recorder: RequestRecorder) -> dict[str, Any]:
     return cast("dict[str, Any]", agent.invoke({"messages": [HumanMessage(REQUEST)]}, config))
 
 
-def _is_signature_400(error: anthropic.BadRequestError) -> bool:
-    text = str(error)
-    return error.status_code == 400 and "signature" in text and "thinking" in text
-
-
 def test_step_change_without_strip_thinking_gets_the_400() -> None:
-    """Contrarian check: without `StripThinkingMiddleware` the step change gets the 400."""
+    """Contrarian check: without `StripThinkingMiddleware` the step change gets the 400.
+
+    `classify_step_change` looks only at the first request after the step change; the free
+    tests in `tests/test_live_step_change_classify.py` cover it.
+    """
     recorder = RequestRecorder()
+    error: Exception | None = None
 
     try:
         _run(strip=False, recorder=recorder)
-    except anthropic.BadRequestError as error:
-        if not _is_signature_400(error):
-            raise
-        # Reproduced. The rejected request had the billing prompt and triage's thinking.
-        rejected = recorder.requests[-1]
-        assert rejected[0].text == BILLING_PROMPT
-        assert thinking_blocks(rejected)
-        return
+    except Exception as raised:
+        error = raised  # Classified below, and re-raised unless it is the signature 400.
 
-    after_step_change = recorder.with_system_prefix(BILLING_PROMPT)
-    if not any(thinking_blocks(request) for request in after_step_change):
+    outcome = classify_step_change(
+        recorder.requests, error, step_prompt=BILLING_PROMPT, transfer_tool="transfer_to_billing"
+    )
+    if outcome is StepChange.OTHER_ERROR:
+        assert error is not None
+        raise error
+    if outcome is StepChange.INCONCLUSIVE:
         pytest.fail(INCONCLUSIVE)
-    pytest.fail(C1_NOT_REPRODUCED)
+    if outcome is StepChange.NOT_REPRODUCED:
+        pytest.fail(C1_NOT_REPRODUCED)
+    assert outcome is StepChange.REPRODUCED
 
 
 def test_step_change_with_strip_thinking_has_no_400() -> None:

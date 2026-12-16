@@ -360,7 +360,9 @@ These are not handled by the package, but they come up with the same graphs.
 `tests/live/` holds tests that call Claude Haiku 5.5 (`claude-haiku-5-5`) through the real
 API, with adaptive thinking at high effort (Haiku 5.5 takes adaptive thinking only, not a
 thinking budget). They are skipped unless both `AGENT_MIDDLEWARE_LIVE=1` and
-`ANTHROPIC_API_KEY` are set, so CI and a plain `uv run pytest` show them as skipped. The
+`ANTHROPIC_API_KEY` are set, so CI and a plain `uv run pytest` show them as skipped. They
+never run in CI: when `CI` is set to a true value (`1`, `true`, `yes` or `on`, any case), they
+are skipped even if both variables are set, with the reason "live tests never run in CI". The
 maintainer runs them by hand before a release:
 
 ```sh
@@ -379,9 +381,11 @@ They run:
 The assertions check structure (which tools were called, how many transfers, that no error
 was raised, what each request to the model held), not the model's words. A failure that starts
 with `INCONCLUSIVE` means the model didn't think on the turn the test needed, so the run proved
-nothing; run it again. A failure that starts with `STEP-CHANGE 400 DID NOT REPRODUCE` means the
-API accepted a thinking block after the step change, so the reason given above for
-`StripThinkingMiddleware` needs revisiting before a release.
+nothing; run it again. A failure that starts with `SCENARIO NOT EXERCISED` means billing didn't
+refund order 42, so the run couldn't check who triage is told did the refund; run it again. A
+failure that starts with `STEP-CHANGE 400 DID NOT REPRODUCE` means the first request after the
+step change carried triage's thinking block and the API accepted it, so the reason given above
+for `StripThinkingMiddleware` needs revisiting before a release.
 
 **Cost, as an estimate.** A run makes about 25 model calls: about 5 for each of the two
 billing-and-back tests and the example, 4 for the double handoff, and 3 for each step-change

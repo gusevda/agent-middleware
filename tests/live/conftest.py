@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.live import SKIP_REASON, live_enabled
+from tests.live import live_enabled, skip_reason
 
 LIVE_DIR = Path(__file__).resolve().parent
 
@@ -19,7 +19,7 @@ LIVE_DIR = Path(__file__).resolve().parent
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
     if live_enabled(os.environ):
         return
-    skip = pytest.mark.skip(reason=SKIP_REASON)
+    skip = pytest.mark.skip(reason=skip_reason(os.environ))
     for item in items:
         if LIVE_DIR in item.path.resolve().parents:
             item.add_marker(skip)

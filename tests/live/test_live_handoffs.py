@@ -36,6 +36,11 @@ pytestmark = pytest.mark.live
 TRIAGE = "You are the triage agent"
 BILLING = "You are the billing agent"
 DOUBLE_HANDOFF_TURNS = ["How do I reset my password?", "I was charged twice for order 42."]
+REFUND_NOT_EXERCISED = (
+    "SCENARIO NOT EXERCISED: billing did not successfully refund order 42 (an issue_refund call "
+    "for order 42 with a non-error result), so this run could not check that triage is not "
+    "shown billing's refund as its own action. Rerun the test."
+)
 
 
 @pytest.fixture(autouse=True)
@@ -70,6 +75,25 @@ class Conversation:
 
 def _texts(request: Sequence[BaseMessage]) -> list[str]:
     return [m.text for m in request if isinstance(m, AIMessage)]
+
+
+def _refunded_order_42(messages: Sequence[BaseMessage]) -> bool:
+    """Billing called `issue_refund` for order 42 and the tool reported a refund, not an error."""
+    refund_ids = {
+        call["id"]
+        for m in messages
+        if isinstance(m, AIMessage) and m.name == "billing"
+        for call in m.tool_calls
+        if call["name"] == "issue_refund" and call["args"].get("order_id") == 42
+    }
+    refunded = any(
+        isinstance(m, ToolMessage)
+        and m.tool_call_id in refund_ids
+        and m.status != "error"
+        and m.text.startswith("Refunded ")
+        for m in messages
+    )
+    return refunded and 42 in handoff_graph.REFUNDED
 
 
 def _check_no_thinking_sent(conversation: Conversation) -> None:
@@ -126,7 +150,7 @@ def test_agents_see_only_their_own_actions() -> None:
     triage_calls = {c["id"] for c in tool_calls(messages) if c["agent"] == "triage"}
     billing_calls = {c["id"] for c in tool_calls(messages) if c["agent"] == "billing"}
     assert triage_calls
-    assert billing_calls
+    assert _refunded_order_42(messages), REFUND_NOT_EXERCISED
 
     triage_requests = conversation.recorder.with_system_prefix(TRIAGE)
     billing_requests = conversation.recorder.with_system_prefix(BILLING)
