@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Python ${{ matrix.python }}, langchain ${{ matrix.langchain }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Lowest supported Python with the minimum supported langchain. Earlier langchain
+          # releases resolve to a langgraph-prebuilt that fails to import on a clean install.
+          - python: "3.10"
+            langchain: "1.2.11"
+            requirement: "langchain==1.2.11"
+          # Latest Python with the latest langchain in the supported range.
+          - python: "3.15"
+            langchain: "latest"
+            requirement: "langchain>=1.2.11,<2"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: ${{ matrix.python }}
+
+      # Install the package the way a user would, with no lockfile and no extra pins, and
+      # check that it imports.
+      - name: Import from a clean install
+        run: >-
+          uv run --isolated --no-project --python ${{ matrix.python }}
+          --with . --with "${{ matrix.requirement }}"
+          python -c "import agent_middleware"
+
+      - name: Install the locked environment
+        run: uv sync --locked
+
+      - name: Install langchain ${{ matrix.langchain }}
+        run: uv pip install --python .venv --upgrade "${{ matrix.requirement }}"
+
+      - name: Show versions
+        run: uv run --no-sync python -c "import sys, langchain; print(sys.version, langchain.__version__)"
+
+      - name: Ruff lint
+        run: uv run --no-sync ruff check .
+
+      - name: Ruff format
+        run: uv run --no-sync ruff format --check .
+
+      - name: Pyright
+        run: uv run --no-sync pyright
+
+      - name: Tests
+        run: uv run --no-sync pytest
