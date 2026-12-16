@@ -1,5 +1,5 @@
 {
-  "description": "The bracket label, '[<name> agent]: <text>'. For list content the label is applied to the joined text blocks; other blocks, such as thinking, are not part of the text.",
+  "description": "The bracket label, '[<name> agent]: <text>'. For list content the label is applied to the joined text blocks; thinking blocks are not part of the text and stay in place, and the text blocks become one labelled text block at the position of the first one.",
   "label": "bracket",
   "history": [
     {"type": "human", "id": "h1", "content": "What is my balance?"},
@@ -19,7 +19,15 @@
       "warnings": 0,
       "view": [
         {"type": "human", "id": "h1", "content": "What is my balance?"},
-        {"type": "ai", "id": "a1", "name": "billing", "content": "[billing agent]: Your balance is 0 EUR."}
+        {
+          "type": "ai",
+          "id": "a1",
+          "name": "billing",
+          "content": [
+            {"type": "thinking", "thinking": "The balance is zero.", "signature": "sig-1"},
+            {"type": "text", "text": "[billing agent]: Your balance is 0 EUR."}
+          ]
+        }
       ]
     }
   }

@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import copy
 import inspect
 import threading
 import warnings
 from collections.abc import Callable, Sequence
-from typing import Literal, TypeAlias, cast
+from typing import Any, Literal, TypeAlias, cast
 
 from langchain_core.messages import AIMessage, AnyMessage, ToolMessage
 
@@ -17,7 +18,7 @@ UNNAMED_AGENT = "another agent"
 """Who an `AIMessage` with no `name` is attributed to. A callable label gets it as the name."""
 
 _THINKING_BLOCK_TYPES = frozenset({"thinking", "redacted_thinking", "reasoning"})
-"""Block types a text reply may have besides text. They are left out of the label.
+"""Block types a text reply may have besides text. They are left out of the label and kept.
 
 A reply needs at least one text block as well; thinking alone is not text. Any other block
 (an image, a block whose `type` is not a string, a text block whose `text` is not a string)
@@ -55,6 +56,30 @@ def _is_text_reply(message: AIMessage) -> bool:
         return False
     kinds = [_block_kind(block) for block in cast("list[object]", content)]
     return "text" in kinds and "other" not in kinds
+
+
+def _relabelled_content(message: AIMessage, labelled: str) -> str | list[str | dict[str, Any]]:
+    """Return the content of a relabelled text reply, given its labelled text.
+
+    Content with no thinking blocks becomes the labelled string. Otherwise the thinking blocks
+    stay in place, as copies, and the text becomes one labelled `text` block at the position
+    of the first text block.
+    """
+    content = cast("object", message.content)
+    if not isinstance(content, list):
+        return labelled
+    blocks = cast("list[object]", content)
+    if all(_block_kind(block) == "text" for block in blocks):
+        return labelled
+    result: list[str | dict[str, Any]] = []
+    text_placed = False
+    for block in blocks:
+        if _block_kind(block) == "thinking":
+            result.append(copy.deepcopy(cast("dict[str, Any]", block)))
+        elif not text_placed:
+            result.append({"type": "text", "text": labelled})
+            text_placed = True
+    return result
 
 
 def _call_id(call: object) -> str | None:
@@ -123,7 +148,9 @@ def _build_view(
                 unnamed_ids.append(message.id)
             view.append(
                 AIMessage(
-                    content=apply_label(message.name, str(message.text)),
+                    content=_relabelled_content(
+                        message, apply_label(message.name, str(message.text))
+                    ),
                     name=message.name,
                     id=message.id,
                 )
@@ -161,8 +188,11 @@ def view_for(
        `AIMessage` whose content is the label applied to its text. It keeps its `name` and
        `id`. Text content means at least one piece of text (a non-empty string content, a
        string item, or a `text` block whose `text` is a string) and no blocks other than
-       text, `thinking`, `redacted_thinking` and `reasoning`; thinking and reasoning blocks
-       are left out of the label. With no name, the label says `another agent`, and a
+       text, `thinking`, `redacted_thinking` and `reasoning`. Thinking and reasoning blocks
+       are left out of the label. Without them, the new content is the labelled string.
+       With them, they are kept unchanged and in order, and the text is replaced by one
+       labelled `text` block at the position of the first text. With no name, the label
+       says `another agent`, and a
        `UserWarning` is emitted at most once per call site of `view_for`, whatever the
        message ids.
     4. A `ToolMessage` answering a remembered call is dropped.

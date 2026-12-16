@@ -47,8 +47,11 @@ in your own nodes before calling a model. Attribution comes from `AIMessage.name
 3. An `AIMessage` with another name or no name and text content becomes a new `AIMessage`
    whose content is the label applied to its text, keeping its `name` and `id`. Text content
    has some text and no blocks other than text and thinking (`thinking`, `redacted_thinking`,
-   `reasoning`); thinking blocks are left out of the label. With no name, the label says
-   `another agent` and a `UserWarning` is emitted at most once per call site.
+   `reasoning`); thinking blocks are left out of the label. Without thinking blocks, the new
+   content is the labelled string. With them, the thinking blocks are kept unchanged and in
+   order, and the text is replaced by one labelled `text` block at the position of the first
+   text. With no name, the label says `another agent` and a `UserWarning` is emitted at most
+   once per call site.
 4. A `ToolMessage` answering a remembered call is dropped.
 5. Everything else passes through unchanged: user, system and summary messages, `ToolMessage`s
    for the agent's own calls, `ToolMessage`s whose call isn't in the list, and replies from

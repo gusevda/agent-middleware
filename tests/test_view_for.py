@@ -32,7 +32,7 @@ from langchain_core.messages import (
 )
 
 from agent_middleware import _view as _view_module
-from agent_middleware import view_for
+from agent_middleware import strip_thinking, view_for
 
 FIXTURES = Path(__file__).parent / "fixtures" / "agent_view"
 
@@ -117,6 +117,7 @@ def test_fixtures_cover_every_scenario() -> None:
         "forged_label.json",
         "passthrough.json",
         "non_text_replies.json",
+        "mixed_thinking_text.json",
     }
 
 
@@ -322,21 +323,67 @@ def test_tool_call_ids_that_are_not_strings_do_not_raise() -> None:
         pytest.param("Hi.", "Hi.", id="string"),
         pytest.param(["Hi."], "Hi.", id="string-item"),
         pytest.param(
-            [{"type": "redacted_thinking", "data": "opaque"}, {"type": "text", "text": "Hi."}],
-            "Hi.",
-            id="redacted-thinking-and-text",
-        ),
-        pytest.param(
-            [{"type": "reasoning", "reasoning": "Hm."}, {"type": "text", "text": "Hi."}],
-            "Hi.",
-            id="reasoning-and-text",
+            ["Hi ", {"type": "text", "text": "there."}], "Hi there.", id="string-item-and-text"
         ),
     ],
 )
-def test_reply_with_text_is_relabelled(content: Any, text: str) -> None:
+def test_text_only_reply_becomes_labelled_string(content: Any, text: str) -> None:
     view = view_for("billing", [AIMessage(content=content, name="reports", id="a1")])
 
     assert view == [AIMessage(f"[reports agent]: {text}", name="reports", id="a1")]
+
+
+REDACTED = {"type": "redacted_thinking", "data": "opaque"}
+THINKING = {"type": "thinking", "thinking": "Hm.", "signature": "s"}
+REASONING = {"type": "reasoning", "reasoning": "Hm."}
+
+
+@pytest.mark.parametrize(
+    ("content", "expected"),
+    [
+        pytest.param(
+            [REDACTED, {"type": "text", "text": "Hi."}],
+            [REDACTED, {"type": "text", "text": "[reports agent]: Hi."}],
+            id="redacted-thinking-and-text",
+        ),
+        pytest.param(
+            [REASONING, {"type": "text", "text": "Hi."}],
+            [REASONING, {"type": "text", "text": "[reports agent]: Hi."}],
+            id="reasoning-and-text",
+        ),
+        pytest.param(
+            [THINKING, "Hi ", REDACTED, {"type": "text", "text": "there."}],
+            [THINKING, {"type": "text", "text": "[reports agent]: Hi there."}, REDACTED],
+            id="string-item-and-text-around-thinking",
+        ),
+    ],
+)
+def test_reply_with_text_and_thinking_keeps_thinking_blocks(content: Any, expected: Any) -> None:
+    message = AIMessage(content=copy.deepcopy(content), name="reports", id="a1")
+
+    view = view_for("billing", [message])
+
+    assert view == [AIMessage(content=expected, name="reports", id="a1")]
+    kept = [block for block in view[0].content if block in (REDACTED, THINKING, REASONING)]
+    assert not any(a is b for a in kept for b in message.content)
+
+
+@pytest.mark.parametrize("name", ["reports", None])
+def test_view_then_strip_thinking_leaves_labelled_text_only_reply(name: str | None) -> None:
+    message = AIMessage(
+        content=[THINKING, {"type": "text", "text": "Refunded."}, REDACTED],
+        name=name,
+        id="a1",
+    )
+    who = "reports agent" if name else "another agent"
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        view = strip_thinking(view_for("billing", [message]))
+
+    assert view == [
+        AIMessage(content=[{"type": "text", "text": f"[{who}]: Refunded."}], name=name, id="a1")
+    ]
 
 
 def test_rejects_unknown_label() -> None:
