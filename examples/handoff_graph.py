@@ -6,13 +6,18 @@ transfer tools hand off with `Command(graph=Command.PARENT)`. Each agent has
 `AgentViewMiddleware` last in its middleware list, so neither sees the other's tool calls or
 thinking blocks, and the other agent's replies reach it labelled.
 
-Run it with an Anthropic API key (each run makes a few paid API calls):
+Run it from a clone of this repo with an Anthropic API key (each run makes a few paid API
+calls). `uv sync` installs the dev dependencies, which include `langchain-anthropic`:
 
-    pip install agent-middleware langchain-anthropic
+    git clone https://github.com/gusevda/agent-middleware.git
+    cd agent-middleware
+    uv sync
     export ANTHROPIC_API_KEY=...
-    python examples/handoff_graph.py
+    uv run python examples/handoff_graph.py
 
-From a clone of this repo, `uv run python examples/handoff_graph.py` does the same.
+This script is not part of the package. Once the package is published to PyPI, you can
+instead `pip install agent-middleware langchain-anthropic`, download this file on its own, and
+run it with `python`.
 """
 
 from __future__ import annotations

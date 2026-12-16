@@ -39,6 +39,9 @@ fixes the 400 for the single-agent pattern.
 
 ## Install
 
+The package is not on PyPI yet. Until it is, use it from a clone of this repo with `uv sync`, as the
+[quickstart](#quickstart) shows for the example. Once published to PyPI, it installs with:
+
 ```sh
 pip install agent-middleware
 ```
@@ -79,16 +82,21 @@ needs no other change.
 
 [`examples/handoff_graph.py`](examples/handoff_graph.py) is the whole triage and billing graph.
 It uses `claude-haiku-5-5` and reads your key from the `ANTHROPIC_API_KEY` environment
-variable. Each run makes a few paid API calls:
+variable. Each run makes a few paid API calls. Run it from a clone of this repo with
+[`uv`](https://docs.astral.sh/uv/); `uv sync` installs the dev dependencies, which include
+`langchain-anthropic`:
 
 ```sh
-pip install agent-middleware langchain-anthropic
+git clone https://github.com/gusevda/agent-middleware.git
+cd agent-middleware
+uv sync
 export ANTHROPIC_API_KEY=...
-python examples/handoff_graph.py
+uv run python examples/handoff_graph.py
 ```
 
-From a clone of this repo, `uv run python examples/handoff_graph.py` uses the dev
-dependencies, which include `langchain-anthropic`.
+The example script is not part of the package. Once the package is published to PyPI, you can
+instead `pip install agent-middleware langchain-anthropic`, download
+`examples/handoff_graph.py` from this repo on its own, and run it with `python`.
 
 ### Single agent with step-config middleware: `StripThinkingMiddleware`
 
@@ -138,8 +146,8 @@ building the view fails, the model call fails rather than sending the unfiltered
 ### `StripThinkingMiddleware()`
 
 Removes every thinking content block from the messages each model call sees: Anthropic's
-`thinking` and `redacted_thinking` blocks, and LangChain's standard `reasoning` block. A
-message produced with `output_version="v1"` stores Anthropic thinking as a `reasoning` block
+`thinking` and `redacted_thinking` blocks, and LangChain's standard `reasoning` block from any
+provider (see [provider scope](#provider-scope)). A message produced with `output_version="v1"` stores Anthropic thinking as a `reasoning` block
 with the signature in `extras`, and `langchain_anthropic` sends it back to the API as a signed
 `thinking` block, so it is removed too. Graph state is left untouched. It adds no system note
 and labels nothing.
@@ -220,11 +228,14 @@ message ids, never message content.
 
 ## Provider scope
 
-Thinking stripping targets Anthropic's thinking blocks (`thinking`, `redacted_thinking`, and
-`reasoning` blocks that `langchain_anthropic` sends back as signed thinking). It does nothing
-about other providers' reasoning artifacts. The rest of the agent view (dropping other agents'
-tool calls, labelling their replies, the system note) only reads LangChain messages, so it
-works with any provider.
+Thinking stripping exists for Anthropic's thinking-signature 400, but it goes by block type,
+not by provider: it removes every `thinking`, `redacted_thinking` and LangChain standard
+`reasoning` block, whichever model wrote it. So a standard `reasoning` block from another
+provider is removed too; if you need to keep it, set `strip_thinking=False` on
+`AgentViewMiddleware`, or don't add `StripThinkingMiddleware`. Reasoning a provider keeps
+outside the content blocks, such as in `additional_kwargs`, is left alone. The rest of the
+agent view (dropping other agents' tool calls, labelling their replies, the system note) only
+reads LangChain messages, so it works with any provider.
 
 ## Custom labels
 
