@@ -112,7 +112,8 @@ def _bracket(name: str | None, text: str) -> str:
     return f"[{who}]: {text}"
 
 
-def _resolve_label(label: Label) -> Callable[[str | None, str], str]:
+def resolve_label(label: Label) -> Callable[[str | None, str], str]:
+    """Return the labelling function for `label`, or raise `ValueError` if it is invalid."""
     if label == "bracket":
         return _bracket
     if callable(label):
@@ -121,11 +122,14 @@ def _resolve_label(label: Label) -> Callable[[str | None, str], str]:
     raise ValueError(f'label must be "bracket" or a callable (name, text) -> str, got {label!r}')
 
 
-def _build_view(
+def build_view(
     agent_name: str, messages: Sequence[AnyMessage], label: Label
 ) -> tuple[list[AnyMessage], list[str | None]]:
-    """Return the agent view and the ids of the unnamed `AIMessage`s that were relabelled."""
-    apply_label = _resolve_label(label)
+    """Return the agent view and the ids of the unnamed `AIMessage`s that were relabelled.
+
+    This is `view_for` without the warning, for callers that decide when to warn.
+    """
+    apply_label = resolve_label(label)
     dropped_call_ids: set[str] = set()
     unnamed_ids: list[str | None] = []
     view: list[AnyMessage] = []
@@ -165,7 +169,7 @@ def _build_view(
     return view, unnamed_ids
 
 
-def _unnamed_warning_text(agent_name: str, message_ids: Sequence[str | None]) -> str:
+def unnamed_warning_text(agent_name: str, message_ids: Sequence[str | None]) -> str:
     """Return the warning text for unnamed `AIMessage`s. It never includes message content."""
     ids = ", ".join(repr(message_id) for message_id in message_ids)
     return (
@@ -204,7 +208,7 @@ def view_for(
     The function is pure: it returns a new list and never mutates its input. It does not
     strip thinking blocks; use `strip_thinking` for that.
     """
-    view, unnamed_ids = _build_view(agent_name, messages, label)
+    view, unnamed_ids = build_view(agent_name, messages, label)
     if unnamed_ids and _first_warning_at_call_site():
-        warnings.warn(_unnamed_warning_text(agent_name, unnamed_ids), UserWarning, stacklevel=2)
+        warnings.warn(unnamed_warning_text(agent_name, unnamed_ids), UserWarning, stacklevel=2)
     return view

@@ -6,6 +6,12 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `AgentViewMiddleware`, which gives each `create_agent` agent in a LangGraph handoff graph
+  its agent view on every model call: `view_for`, then `strip_thinking`, plus a system note
+  that explains the labels.
+
 ## [0.1.0]
 
 ### Added

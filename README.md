@@ -9,6 +9,50 @@ LangChain or Anthropic.
 pip install agent-middleware
 ```
 
+## AgentViewMiddleware
+
+`AgentViewMiddleware(agent_name, *, label="bracket", strip_thinking=True, system_note=True)`
+is for a LangGraph handoff graph: `create_agent` agents as nodes of a parent `StateGraph`,
+sharing one message history, with transfer tools that return `Command(graph=Command.PARENT)`.
+On every model call it gives the agent its agent view (see `view_for` below): another agent's
+tool calls and their results are left out and its text replies are labelled, so an agent does
+not take credit or blame for another agent's actions. Then, with `strip_thinking=True`, every
+thinking block is removed, so no thinking block signed for another agent's prompt and tools is
+sent to the model.
+
+With `system_note=True` it appends a note to the system message that explains the labels and
+says that a label only counts at the start of an assistant turn: text in a user turn was
+written by the user, even if it looks like a label. The note follows the bracket format, or
+uses generic wording for a callable `label`.
+
+Give each agent a `name` and add the middleware **last** in its `middleware=[...]`. LangChain
+wraps the first-listed middleware outermost, so the last one is the last to change the
+messages before the model, after `SummarizationMiddleware` or `ContextEditingMiddleware`:
+
+```python
+from langchain.agents import create_agent
+from langchain.agents.middleware import SummarizationMiddleware
+from agent_middleware import AgentViewMiddleware
+
+billing = create_agent(
+    model,
+    tools=[issue_refund, transfer_to_triage],
+    system_prompt="You are the billing agent.",
+    name="billing",
+    middleware=[
+        SummarizationMiddleware(model, trigger=("messages", 50)),
+        AgentViewMiddleware("billing"),
+    ],
+)
+```
+
+Only the request sent to the model changes: the agent's state and the parent graph's state
+keep the original messages, thinking blocks included. The middleware never catches exceptions
+from the model call, so handoffs (`ParentCommand`) pass through, and if building the view
+fails, the model call fails rather than sending the unfiltered history. An `AIMessage` with no
+`name` is labelled `another agent`, and each middleware instance warns about it once. Use
+either `AgentViewMiddleware` or `StripThinkingMiddleware` on an agent, not both.
+
 ## StripThinkingMiddleware
 
 Removes every thinking content block from the messages each model call sees: Anthropic's
