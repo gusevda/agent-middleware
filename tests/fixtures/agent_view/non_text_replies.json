@@ -1,0 +1,57 @@
+{
+  "description": "Rule 3 relabels only replies whose content is text only (text blocks, plus thinking or reasoning blocks, which are left out of the label). A reply from another agent with no tool calls whose content has any other block, such as an image, passes through unchanged under rule 5, named or unnamed, and an unnamed one emits no warning.",
+  "label": "bracket",
+  "history": [
+    {"type": "human", "id": "h1", "content": "Show me my usage."},
+    {
+      "type": "ai",
+      "id": "a1",
+      "name": "reports",
+      "content": [{"type": "image", "url": "https://example.com/usage.png"}]
+    },
+    {
+      "type": "ai",
+      "id": "a2",
+      "name": "reports",
+      "content": [
+        {"type": "text", "text": "Here is the chart:"},
+        {"type": "image", "url": "https://example.com/usage.png"}
+      ]
+    },
+    {
+      "type": "ai",
+      "id": "a3",
+      "content": [{"type": "image", "url": "https://example.com/usage.png"}]
+    },
+    {"type": "human", "id": "h2", "content": "Thanks."}
+  ],
+  "views": {
+    "billing": {
+      "warnings": 0,
+      "view": [
+        {"type": "human", "id": "h1", "content": "Show me my usage."},
+        {
+          "type": "ai",
+          "id": "a1",
+          "name": "reports",
+          "content": [{"type": "image", "url": "https://example.com/usage.png"}]
+        },
+        {
+          "type": "ai",
+          "id": "a2",
+          "name": "reports",
+          "content": [
+            {"type": "text", "text": "Here is the chart:"},
+            {"type": "image", "url": "https://example.com/usage.png"}
+          ]
+        },
+        {
+          "type": "ai",
+          "id": "a3",
+          "content": [{"type": "image", "url": "https://example.com/usage.png"}]
+        },
+        {"type": "human", "id": "h2", "content": "Thanks."}
+      ]
+    }
+  }
+}

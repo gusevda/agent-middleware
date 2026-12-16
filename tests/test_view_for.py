@@ -18,7 +18,7 @@ from __future__ import annotations
 import copy
 import json
 import warnings
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any, cast
 
@@ -31,6 +31,7 @@ from langchain_core.messages import (
     ToolMessage,
 )
 
+from agent_middleware import _view as _view_module
 from agent_middleware import view_for
 
 FIXTURES = Path(__file__).parent / "fixtures" / "agent_view"
@@ -45,6 +46,14 @@ MESSAGE_TYPES: dict[str, type[AnyMessage]] = {
     "system": SystemMessage,
     "tool": ToolMessage,
 }
+
+
+@pytest.fixture(autouse=True)
+def _reset_warned_call_sites() -> Iterator[None]:
+    """Each test starts with no call site having had the unnamed-`AIMessage` warning."""
+    _view_module._warned_call_sites.clear()  # pyright: ignore[reportPrivateUsage]
+    yield
+    _view_module._warned_call_sites.clear()  # pyright: ignore[reportPrivateUsage]
 
 
 def _load(name: str) -> dict[str, Any]:
@@ -107,6 +116,7 @@ def test_fixtures_cover_every_scenario() -> None:
         "label_callable.json",
         "forged_label.json",
         "passthrough.json",
+        "non_text_replies.json",
     }
 
 
@@ -200,6 +210,26 @@ def test_unnamed_warning_fires_once_per_call_site_under_default_filter() -> None
 
     assert len(caught) == 1
     assert caught[0].filename == __file__
+
+
+def test_unnamed_warning_fires_once_per_call_site_when_ids_change() -> None:
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("default")
+        for i in range(3):
+            view_for("billing", [AIMessage("Hi.", id=str(i))])
+
+    assert len(caught) == 1
+
+
+def test_unnamed_warning_fires_again_at_another_call_site() -> None:
+    history: list[AnyMessage] = [AIMessage("Hi.", id="u1")]
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("default")
+        view_for("billing", history)
+        view_for("billing", history)
+
+    assert len(caught) == 2
 
 
 def test_no_warning_for_named_or_tool_call_messages() -> None:
