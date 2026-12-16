@@ -8,10 +8,15 @@ license-files = ["LICENSE"]
 authors = [{ name = "Dmitry Gusev", email = "gusevda90@gmail.com" }]
 requires-python = ">=3.10"
 dependencies = ["langchain>=1.2.11,<2"]
+keywords = ["langchain", "langgraph", "middleware", "anthropic"]
 classifiers = [
     "Programming Language :: Python :: 3",
     "Typing :: Typed",
 ]
+
+[project.urls]
+Repository = "https://github.com/gusevda/agent-middleware"
+Changelog = "https://github.com/gusevda/agent-middleware/blob/main/CHANGELOG.md"
 
 [build-system]
 requires = ["hatchling"]
