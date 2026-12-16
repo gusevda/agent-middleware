@@ -130,7 +130,9 @@ removed, so no thinking block signed for another agent's prompt and tools is sen
 
 - `label`: `"bracket"` (`[billing agent]: ...`) or a callable `(name, text) -> str`. See
   [custom labels](#custom-labels).
-- `strip_thinking`: set it to `False` only for the [keep reasoning](#keep-reasoning) setup.
+- `strip_thinking`: leave it on unless you need to keep thinking or reasoning blocks: for
+  Anthropic, see the [keep reasoning](#keep-reasoning) setup; for other providers' standard
+  `reasoning` blocks, see [provider scope](#provider-scope).
 - `system_note`: with `True`, a note is appended to the system message. It explains the labels
   and says that a label only counts at the start of an assistant turn: text in a user turn was
   written by the user, even if it looks like a label. The note follows the bracket format, or
