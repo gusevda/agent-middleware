@@ -86,5 +86,15 @@ def test_only_changes_ai_messages() -> None:
     assert result.content == [THINKING, TEXT]
 
 
+def test_keeps_blocks_with_a_non_string_type() -> None:
+    # A list is unhashable, so a set lookup on it would raise `TypeError`.
+    odd: dict[str, Any] = {"type": ["thinking"], "data": "x"}
+    message = AIMessage(content=[THINKING, odd, TEXT])
+
+    [result] = strip_thinking([message])
+
+    assert result.content == [odd, TEXT]
+
+
 def test_empty_list() -> None:
     assert strip_thinking([]) == []

@@ -14,7 +14,8 @@ _THINKING_BLOCK_TYPES = frozenset({"thinking", "redacted_thinking"})
 def _is_thinking_block(block: object) -> bool:
     if not isinstance(block, dict):
         return False
-    return cast("dict[str, Any]", block).get("type") in _THINKING_BLOCK_TYPES
+    block_type = cast("dict[str, Any]", block).get("type")
+    return isinstance(block_type, str) and block_type in _THINKING_BLOCK_TYPES
 
 
 def strip_thinking(messages: Sequence[AnyMessage]) -> list[AnyMessage]:
