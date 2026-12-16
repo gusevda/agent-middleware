@@ -1,0 +1,45 @@
+{
+  "description": "A handoff plus another tool call in one response. Triage's message is dropped from billing's view with both results, like any other tool-call message from another agent.",
+  "label": "bracket",
+  "history": [
+    {"type": "human", "id": "h1", "content": "I was charged twice."},
+    {
+      "type": "ai",
+      "id": "a1",
+      "name": "triage",
+      "content": "Let me find your account and pass you to billing.",
+      "tool_calls": [
+        {"id": "call_t1", "name": "lookup_account", "args": {"email": "user@example.com"}},
+        {"id": "call_t2", "name": "transfer_to_billing", "args": {}}
+      ]
+    },
+    {"type": "tool", "id": "t1", "tool_call_id": "call_t1", "content": "Account 42 found."},
+    {"type": "tool", "id": "t2", "tool_call_id": "call_t2", "content": "Transferred to billing."}
+  ],
+  "views": {
+    "triage": {
+      "warnings": 0,
+      "view": [
+        {"type": "human", "id": "h1", "content": "I was charged twice."},
+        {
+          "type": "ai",
+          "id": "a1",
+          "name": "triage",
+          "content": "Let me find your account and pass you to billing.",
+          "tool_calls": [
+            {"id": "call_t1", "name": "lookup_account", "args": {"email": "user@example.com"}},
+            {"id": "call_t2", "name": "transfer_to_billing", "args": {}}
+          ]
+        },
+        {"type": "tool", "id": "t1", "tool_call_id": "call_t1", "content": "Account 42 found."},
+        {"type": "tool", "id": "t2", "tool_call_id": "call_t2", "content": "Transferred to billing."}
+      ]
+    },
+    "billing": {
+      "warnings": 0,
+      "view": [
+        {"type": "human", "id": "h1", "content": "I was charged twice."}
+      ]
+    }
+  }
+}

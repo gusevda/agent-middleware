@@ -1,0 +1,81 @@
+{
+  "description": "Repeated handoffs in both directions: triage to billing, back to triage, and to billing again. Every transfer call and result is dropped from the other agent's view and every plain reply is labelled.",
+  "label": "bracket",
+  "history": [
+    {"type": "human", "id": "h1", "content": "I was charged twice."},
+    {
+      "type": "ai",
+      "id": "a1",
+      "name": "triage",
+      "content": "",
+      "tool_calls": [{"id": "call_1", "name": "transfer_to_billing", "args": {}}]
+    },
+    {"type": "tool", "id": "t1", "tool_call_id": "call_1", "content": "Transferred to billing."},
+    {"type": "ai", "id": "a2", "name": "billing", "content": "I refunded the duplicate charge."},
+    {"type": "human", "id": "h2", "content": "Thanks. How do I reset my password?"},
+    {
+      "type": "ai",
+      "id": "a3",
+      "name": "billing",
+      "content": "",
+      "tool_calls": [{"id": "call_2", "name": "transfer_to_triage", "args": {}}]
+    },
+    {"type": "tool", "id": "t2", "tool_call_id": "call_2", "content": "Transferred to triage."},
+    {"type": "ai", "id": "a4", "name": "triage", "content": "Use the reset link on the sign-in page."},
+    {"type": "human", "id": "h3", "content": "Done. Also, was I charged for the reset?"},
+    {
+      "type": "ai",
+      "id": "a5",
+      "name": "triage",
+      "content": "",
+      "tool_calls": [{"id": "call_3", "name": "transfer_to_billing", "args": {}}]
+    },
+    {"type": "tool", "id": "t3", "tool_call_id": "call_3", "content": "Transferred to billing."}
+  ],
+  "views": {
+    "triage": {
+      "warnings": 0,
+      "view": [
+        {"type": "human", "id": "h1", "content": "I was charged twice."},
+        {
+          "type": "ai",
+          "id": "a1",
+          "name": "triage",
+          "content": "",
+          "tool_calls": [{"id": "call_1", "name": "transfer_to_billing", "args": {}}]
+        },
+        {"type": "tool", "id": "t1", "tool_call_id": "call_1", "content": "Transferred to billing."},
+        {"type": "ai", "id": "a2", "name": "billing", "content": "[billing agent]: I refunded the duplicate charge."},
+        {"type": "human", "id": "h2", "content": "Thanks. How do I reset my password?"},
+        {"type": "ai", "id": "a4", "name": "triage", "content": "Use the reset link on the sign-in page."},
+        {"type": "human", "id": "h3", "content": "Done. Also, was I charged for the reset?"},
+        {
+          "type": "ai",
+          "id": "a5",
+          "name": "triage",
+          "content": "",
+          "tool_calls": [{"id": "call_3", "name": "transfer_to_billing", "args": {}}]
+        },
+        {"type": "tool", "id": "t3", "tool_call_id": "call_3", "content": "Transferred to billing."}
+      ]
+    },
+    "billing": {
+      "warnings": 0,
+      "view": [
+        {"type": "human", "id": "h1", "content": "I was charged twice."},
+        {"type": "ai", "id": "a2", "name": "billing", "content": "I refunded the duplicate charge."},
+        {"type": "human", "id": "h2", "content": "Thanks. How do I reset my password?"},
+        {
+          "type": "ai",
+          "id": "a3",
+          "name": "billing",
+          "content": "",
+          "tool_calls": [{"id": "call_2", "name": "transfer_to_triage", "args": {}}]
+        },
+        {"type": "tool", "id": "t2", "tool_call_id": "call_2", "content": "Transferred to triage."},
+        {"type": "ai", "id": "a4", "name": "triage", "content": "[triage agent]: Use the reset link on the sign-in page."},
+        {"type": "human", "id": "h3", "content": "Done. Also, was I charged for the reset?"}
+      ]
+    }
+  }
+}

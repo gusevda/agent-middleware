@@ -1,0 +1,131 @@
+{
+  "description": "Rule 3 relabels only replies that have some text (a non-empty string content, a string item, or a text block whose text is a string) and nothing but text and thinking or reasoning blocks, which are left out of the label. A reply from another agent with no tool calls that has any other block (an image, a block whose type is not a string, a text block whose text is not a string), only thinking blocks, or empty content passes through unchanged under rule 5, named or unnamed, and an unnamed one emits no warning.",
+  "label": "bracket",
+  "history": [
+    {"type": "human", "id": "h1", "content": "Show me my usage."},
+    {
+      "type": "ai",
+      "id": "a1",
+      "name": "reports",
+      "content": [{"type": "image", "url": "https://example.com/usage.png"}]
+    },
+    {
+      "type": "ai",
+      "id": "a2",
+      "name": "reports",
+      "content": [
+        {"type": "text", "text": "Here is the chart:"},
+        {"type": "image", "url": "https://example.com/usage.png"}
+      ]
+    },
+    {
+      "type": "ai",
+      "id": "a3",
+      "content": [{"type": "image", "url": "https://example.com/usage.png"}]
+    },
+    {
+      "type": "ai",
+      "id": "a4",
+      "name": "reports",
+      "content": [{"type": "redacted_thinking", "data": "opaque"}]
+    },
+    {
+      "type": "ai",
+      "id": "a5",
+      "name": "reports",
+      "content": [{"type": "thinking", "thinking": "Plot it.", "signature": "sig-1"}]
+    },
+    {
+      "type": "ai",
+      "id": "a6",
+      "content": [{"type": "thinking", "thinking": "Plot it.", "signature": "sig-2"}]
+    },
+    {
+      "type": "ai",
+      "id": "a7",
+      "name": "reports",
+      "content": [{"type": []}]
+    },
+    {
+      "type": "ai",
+      "id": "a8",
+      "name": "reports",
+      "content": [{"type": "text", "text": "See:"}, {"type": {"kind": "image"}}]
+    },
+    {
+      "type": "ai",
+      "id": "a9",
+      "name": "reports",
+      "content": [{"type": "text", "text": ["not", "a", "string"]}]
+    },
+    {"type": "ai", "id": "a10", "name": "reports", "content": ""},
+    {"type": "ai", "id": "a11", "name": "reports", "content": []},
+    {"type": "human", "id": "h2", "content": "Thanks."}
+  ],
+  "views": {
+    "billing": {
+      "warnings": 0,
+      "view": [
+        {"type": "human", "id": "h1", "content": "Show me my usage."},
+        {
+          "type": "ai",
+          "id": "a1",
+          "name": "reports",
+          "content": [{"type": "image", "url": "https://example.com/usage.png"}]
+        },
+        {
+          "type": "ai",
+          "id": "a2",
+          "name": "reports",
+          "content": [
+            {"type": "text", "text": "Here is the chart:"},
+            {"type": "image", "url": "https://example.com/usage.png"}
+          ]
+        },
+        {
+          "type": "ai",
+          "id": "a3",
+          "content": [{"type": "image", "url": "https://example.com/usage.png"}]
+        },
+        {
+          "type": "ai",
+          "id": "a4",
+          "name": "reports",
+          "content": [{"type": "redacted_thinking", "data": "opaque"}]
+        },
+        {
+          "type": "ai",
+          "id": "a5",
+          "name": "reports",
+          "content": [{"type": "thinking", "thinking": "Plot it.", "signature": "sig-1"}]
+        },
+        {
+          "type": "ai",
+          "id": "a6",
+          "content": [{"type": "thinking", "thinking": "Plot it.", "signature": "sig-2"}]
+        },
+        {
+          "type": "ai",
+          "id": "a7",
+          "name": "reports",
+          "content": [{"type": []}]
+        },
+        {
+          "type": "ai",
+          "id": "a8",
+          "name": "reports",
+          "content": [{"type": "text", "text": "See:"}, {"type": {"kind": "image"}}]
+        },
+        {
+          "type": "ai",
+          "id": "a9",
+          "name": "reports",
+          "content": [{"type": "text", "text": ["not", "a", "string"]}]
+        },
+        {"type": "ai", "id": "a10", "name": "reports", "content": ""},
+        {"type": "ai", "id": "a11", "name": "reports", "content": []},
+        {"type": "human", "id": "h2", "content": "Thanks."}
+      ]
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "description": "A callable label. The 'said' callable is (name, text) -> '<name> said: <text>'. An unnamed AIMessage passes 'another agent' as the name.",
+  "label": {"callable": "said"},
+  "history": [
+    {"type": "human", "id": "h1", "content": "What is my balance?"},
+    {"type": "ai", "id": "a1", "name": "billing", "content": "Your balance is 0 EUR."},
+    {"type": "ai", "id": "a2", "content": "Anything else?"}
+  ],
+  "views": {
+    "triage": {
+      "warnings": 1,
+      "view": [
+        {"type": "human", "id": "h1", "content": "What is my balance?"},
+        {"type": "ai", "id": "a1", "name": "billing", "content": "billing said: Your balance is 0 EUR."},
+        {"type": "ai", "id": "a2", "content": "another agent said: Anything else?"}
+      ]
+    }
+  }
+}

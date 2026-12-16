@@ -1,0 +1,121 @@
+{
+  "description": "Rule 3 for a reply from another agent, with no tool calls, that has text and thinking blocks (thinking, redacted_thinking). The reply is relabelled, but its thinking blocks stay unchanged and in order, and its text blocks become one labelled text block, with the joined text, at the position of the first text block. Named and unnamed; the unnamed replies emit one warning per call.",
+  "label": "bracket",
+  "history": [
+    {"type": "human", "id": "h1", "content": "Why was I charged twice?"},
+    {
+      "type": "ai",
+      "id": "a1",
+      "name": "billing",
+      "content": [
+        {"type": "redacted_thinking", "data": "opaque-1"},
+        {"type": "text", "text": "One charge was a hold."}
+      ]
+    },
+    {
+      "type": "ai",
+      "id": "a2",
+      "content": [
+        {"type": "redacted_thinking", "data": "opaque-2"},
+        {"type": "text", "text": "The hold is released."}
+      ]
+    },
+    {
+      "type": "ai",
+      "id": "a3",
+      "name": "billing",
+      "content": [
+        {"type": "thinking", "thinking": "Check the invoice.", "signature": "sig-1"},
+        {"type": "text", "text": "Invoice INV-1 is paid."}
+      ]
+    },
+    {
+      "type": "ai",
+      "id": "a4",
+      "content": [
+        {"type": "thinking", "thinking": "Check the bank.", "signature": "sig-2"},
+        {"type": "text", "text": "The bank shows one charge."}
+      ]
+    },
+    {
+      "type": "ai",
+      "id": "a5",
+      "name": "billing",
+      "content": [
+        {"type": "text", "text": "First, "},
+        {"type": "thinking", "thinking": "Then the refund.", "signature": "sig-3"},
+        {"type": "text", "text": "then the refund."}
+      ]
+    },
+    {
+      "type": "ai",
+      "id": "a6",
+      "content": [
+        {"type": "text", "text": "Done "},
+        {"type": "redacted_thinking", "data": "opaque-3"},
+        {"type": "text", "text": "for today."}
+      ]
+    },
+    {"type": "human", "id": "h2", "content": "Thanks."}
+  ],
+  "views": {
+    "triage": {
+      "warnings": 1,
+      "view": [
+        {"type": "human", "id": "h1", "content": "Why was I charged twice?"},
+        {
+          "type": "ai",
+          "id": "a1",
+          "name": "billing",
+          "content": [
+            {"type": "redacted_thinking", "data": "opaque-1"},
+            {"type": "text", "text": "[billing agent]: One charge was a hold."}
+          ]
+        },
+        {
+          "type": "ai",
+          "id": "a2",
+          "content": [
+            {"type": "redacted_thinking", "data": "opaque-2"},
+            {"type": "text", "text": "[another agent]: The hold is released."}
+          ]
+        },
+        {
+          "type": "ai",
+          "id": "a3",
+          "name": "billing",
+          "content": [
+            {"type": "thinking", "thinking": "Check the invoice.", "signature": "sig-1"},
+            {"type": "text", "text": "[billing agent]: Invoice INV-1 is paid."}
+          ]
+        },
+        {
+          "type": "ai",
+          "id": "a4",
+          "content": [
+            {"type": "thinking", "thinking": "Check the bank.", "signature": "sig-2"},
+            {"type": "text", "text": "[another agent]: The bank shows one charge."}
+          ]
+        },
+        {
+          "type": "ai",
+          "id": "a5",
+          "name": "billing",
+          "content": [
+            {"type": "text", "text": "[billing agent]: First, then the refund."},
+            {"type": "thinking", "thinking": "Then the refund.", "signature": "sig-3"}
+          ]
+        },
+        {
+          "type": "ai",
+          "id": "a6",
+          "content": [
+            {"type": "text", "text": "[another agent]: Done for today."},
+            {"type": "redacted_thinking", "data": "opaque-3"}
+          ]
+        },
+        {"type": "human", "id": "h2", "content": "Thanks."}
+      ]
+    }
+  }
+}
