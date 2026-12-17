@@ -1,4 +1,4 @@
-"""Tests for the example graph and the README's XML label example.
+"""Tests for the example graph, the README's XML label example and the README's install text.
 
 No request is sent to the API: the example graph runs with a scripted fake model, and its
 default Claude model is only built, never invoked.
@@ -180,3 +180,37 @@ def test_main_exits_without_a_key(monkeypatch: pytest.MonkeyPatch) -> None:
 
     with pytest.raises(SystemExit, match="ANTHROPIC_API_KEY"):
         handoff_graph.main()
+
+
+UNPUBLISHED_WORDING = re.compile(r"not on PyPI|once (?:the package is )?published", re.IGNORECASE)
+
+
+@pytest.mark.parametrize(
+    ("name", "text"),
+    [
+        ("README.md", README.read_text(encoding="utf-8")),
+        ("examples/handoff_graph.py docstring", handoff_graph.__doc__ or ""),
+    ],
+)
+def test_docs_treat_the_package_as_published(name: str, text: str) -> None:
+    """The package is on PyPI, so no doc says it is not yet, and pip is the way to install."""
+    assert not UNPUBLISHED_WORDING.search(text), f"{name} says the package is not on PyPI yet"
+    assert "pip install agent-middleware langchain-anthropic" in text
+
+
+def test_readme_install_section_gives_pip_install() -> None:
+    readme = README.read_text(encoding="utf-8")
+    match = re.search(r"^## Install\n(.*?)^## ", readme, re.DOTALL | re.MULTILINE)
+    assert match, "README has no Install section"
+    install = match.group(1)
+
+    assert "```sh\npip install agent-middleware\n```" in install
+    assert "It depends only on `langchain` (1.2.11 or later, below 2)" in install
+
+
+def test_readme_has_no_blog_post_placeholder() -> None:
+    readme = README.read_text(encoding="utf-8")
+
+    assert not re.search(r"^## Blog post", readme, re.MULTILINE)
+    assert "#blog-post" not in readme
+    assert "blog post" not in readme.lower()

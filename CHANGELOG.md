@@ -6,6 +6,14 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The README and the docstring of `examples/handoff_graph.py` no longer say the package is
+  not on PyPI yet: the README's install section gives `pip install agent-middleware`, and the
+  example can be run after `pip install agent-middleware langchain-anthropic`. The README's
+  placeholder "Blog post" section is removed. The PyPI project page shows the new README from
+  the next release.
+
 ## [0.1.0] - 2026-12-17
 
 First public release.
