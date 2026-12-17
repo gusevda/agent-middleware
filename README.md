@@ -39,8 +39,7 @@ fixes the 400 for the single-agent pattern.
 
 ## Install
 
-The package is not on PyPI yet. Until it is, use it from a clone of this repo with `uv sync`, as the
-[quickstart](#quickstart) shows for the example. Once published to PyPI, it installs with:
+Install it from PyPI:
 
 ```sh
 pip install agent-middleware
@@ -82,7 +81,16 @@ needs no other change.
 
 [`examples/handoff_graph.py`](https://github.com/gusevda/agent-middleware/blob/main/examples/handoff_graph.py) is the whole triage and billing graph.
 It uses `claude-haiku-5-5` and reads your key from the `ANTHROPIC_API_KEY` environment
-variable. Each run makes a few paid API calls. Run it from a clone of this repo with
+variable. Each run makes a few paid API calls. The example script is not part of the package,
+so download `examples/handoff_graph.py` from this repo on its own and run it with `python`:
+
+```sh
+pip install agent-middleware langchain-anthropic
+export ANTHROPIC_API_KEY=...
+python handoff_graph.py
+```
+
+To work on the repo instead, run the example from a clone with
 [`uv`](https://docs.astral.sh/uv/); `uv sync` installs the dev dependencies, which include
 `langchain-anthropic`:
 
@@ -93,10 +101,6 @@ uv sync
 export ANTHROPIC_API_KEY=...
 uv run python examples/handoff_graph.py
 ```
-
-The example script is not part of the package. Once the package is published to PyPI, you can
-instead `pip install agent-middleware langchain-anthropic`, download
-`examples/handoff_graph.py` from this repo on its own, and run it with `python`.
 
 ### Single agent with step-config middleware: `StripThinkingMiddleware`
 
@@ -405,8 +409,3 @@ Console for the real figure.
 If LangChain ships an equivalent built-in middleware, the matching class here will be
 deprecated in a minor release, with a `DeprecationWarning` and a pointer to the built-in, and
 removed in the next major release.
-
-## Blog post
-
-<!-- TODO: link the blog post once it is published. -->
-A blog post about this package is coming; the link goes here once it is published.
