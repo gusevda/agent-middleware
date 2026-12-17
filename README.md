@@ -80,7 +80,7 @@ Add both as nodes of a parent `StateGraph` with an `active_agent` key that route
 turn, and transfer tools that return `Command(graph=Command.PARENT, goto=...)`. Your graph
 needs no other change.
 
-[`examples/handoff_graph.py`](examples/handoff_graph.py) is the whole triage and billing graph.
+[`examples/handoff_graph.py`](https://github.com/gusevda/agent-middleware/blob/main/examples/handoff_graph.py) is the whole triage and billing graph.
 It uses `claude-haiku-5-5` and reads your key from the `ANTHROPIC_API_KEY` environment
 variable. Each run makes a few paid API calls. Run it from a clone of this repo with
 [`uv`](https://docs.astral.sh/uv/); `uv sync` installs the dev dependencies, which include
