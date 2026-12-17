@@ -1,6 +1,6 @@
 [project]
 name = "agent-middleware"
-version = "0.1.0"
+version = "0.1.1"
 description = "Middleware for LangChain create_agent."
 readme = "README.md"
 license = "MIT"

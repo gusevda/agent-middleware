@@ -9,7 +9,7 @@ resolution-markers = [
 
 [[package]]
 name = "agent-middleware"
-version = "0.1.0"
+version = "0.1.1"
 source = { editable = "." }
 dependencies = [
     { name = "langchain", version = "1.4.10", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
