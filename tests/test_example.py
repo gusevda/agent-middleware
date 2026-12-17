@@ -213,4 +213,6 @@ def test_readme_has_no_blog_post_placeholder() -> None:
 
     assert not re.search(r"^## Blog post", readme, re.MULTILINE)
     assert "#blog-post" not in readme
-    assert "blog post" not in readme.lower()
+    # A link to a published post may come back later; only the placeholder is ruled out.
+    assert not re.search(r"<!--\s*TODO[^>]*blog post", readme, re.IGNORECASE)
+    assert not re.search(r"blog post[^.\n]*is coming", readme, re.IGNORECASE)
