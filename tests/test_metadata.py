@@ -16,8 +16,8 @@ def meta() -> dict[str, list[str]]:
     return {key: [str(value) for value in message.get_all(key) or []] for key in FIELDS}
 
 
-def test_first_version_is_0_1_0(meta: dict[str, list[str]]) -> None:
-    assert meta["Version"] == ["0.1.0"]
+def test_version_is_0_1_1(meta: dict[str, list[str]]) -> None:
+    assert meta["Version"] == ["0.1.1"]
 
 
 def test_license_is_mit(meta: dict[str, list[str]]) -> None:
