@@ -177,3 +177,31 @@ def classify_step_change(
     if error is not None and first == len(requests) - 1:
         return StepChange.REPRODUCED
     return StepChange.NOT_REPRODUCED
+
+
+def run_step_change(
+    run: Callable[[RequestRecorder], Sequence[BaseMessage]],
+    *,
+    step_prompt: str,
+    transfer_tool: str,
+) -> tuple[StepChange, Exception | None]:
+    """Make one step-change run without `StripThinkingMiddleware` and classify it.
+
+    `run` gets a recorder for the model calls and returns the final messages. A run that
+    completes must have called `transfer_tool` exactly once, or this fails an assertion at
+    once: a missing transfer is a wrong tool sequence, not an inconclusive run, so it must
+    never be repeated. An error raised by `run` is caught and classified with the requests.
+    """
+    recorder = RequestRecorder()
+    error: Exception | None = None
+    try:
+        messages = run(recorder)
+    except Exception as raised:
+        error = raised  # Classified below; the caller re-raises anything but the 400.
+    else:
+        transfers = tool_call_names(messages).count(transfer_tool)
+        assert transfers == 1, f"triage called {transfer_tool} {transfers} times, not once"
+    outcome = classify_step_change(
+        recorder.requests, error, step_prompt=step_prompt, transfer_tool=transfer_tool
+    )
+    return outcome, error

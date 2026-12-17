@@ -37,8 +37,8 @@ from tests.live.support import (
     STEP_CHANGE_ATTEMPTS,
     RequestRecorder,
     StepChange,
-    classify_step_change,
     first_conclusive,
+    run_step_change,
     thinking_blocks,
     thinking_model,
     tool_call_names,
@@ -130,19 +130,15 @@ def _run(*, strip: bool, recorder: RequestRecorder) -> dict[str, Any]:
 
 
 def _run_without_strip() -> tuple[StepChange, Exception | None]:
-    """One run without `StripThinkingMiddleware`, classified, with the error it raised."""
-    recorder = RequestRecorder()
-    error: Exception | None = None
+    """One run without `StripThinkingMiddleware`, classified, with the error it raised.
 
-    try:
-        _run(strip=False, recorder=recorder)
-    except Exception as raised:
-        error = raised  # Classified below, and re-raised by the test unless it is the 400.
-
-    outcome = classify_step_change(
-        recorder.requests, error, step_prompt=BILLING_PROMPT, transfer_tool="transfer_to_billing"
+    A completed run without exactly one transfer fails at once (see `run_step_change`).
+    """
+    return run_step_change(
+        lambda recorder: cast("list[AnyMessage]", _run(strip=False, recorder=recorder)["messages"]),
+        step_prompt=BILLING_PROMPT,
+        transfer_tool="transfer_to_billing",
     )
-    return outcome, error
 
 
 def test_step_change_without_strip_thinking_gets_the_400() -> None:
