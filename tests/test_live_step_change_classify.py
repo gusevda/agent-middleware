@@ -7,13 +7,21 @@ hand-written requests and errors, so they need no model and no key.
 
 from __future__ import annotations
 
+from collections.abc import Callable, Sequence
 from typing import Any
 
 import anthropic
 import httpx2
+import pytest
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
 
-from tests.live.support import StepChange, classify_step_change
+from tests.live.support import (
+    RequestRecorder,
+    StepChange,
+    classify_step_change,
+    first_conclusive,
+    run_step_change,
+)
 
 TRIAGE = "You are the triage step."
 BILLING = "You are the billing step."
@@ -132,3 +140,85 @@ def test_no_billing_request_is_inconclusive() -> None:
     requests = _requests(thought=True, billing_turns=0)
 
     assert _classify(requests, None) is StepChange.INCONCLUSIVE
+
+
+# `run_step_change` with scripted runs: each records the requests a real run would have sent,
+# then returns the final messages or raises what the API would have raised.
+
+Run = Callable[[RequestRecorder], Sequence[BaseMessage]]
+
+
+def _answered_without_transfer(recorder: RequestRecorder) -> Sequence[BaseMessage]:
+    """Triage replied by itself: one request, no transfer, the run completed."""
+    reply = AIMessage(content="Please contact your bank.")
+    recorder.requests.append([SystemMessage(TRIAGE), REQUEST])
+    return [REQUEST, reply]
+
+
+def _transferred(*, thought: bool, error: Exception | None) -> Run:
+    """Triage transferred, then the first billing request raised `error` or was accepted."""
+
+    def run(recorder: RequestRecorder) -> Sequence[BaseMessage]:
+        requests = _requests(thought=thought, billing_turns=1 if error else 2)
+        recorder.requests.extend(requests)
+        if error is not None:
+            raise error
+        return requests[-1][1:]
+
+    return run
+
+
+def _scripted(
+    runs: list[Run],
+) -> tuple[Callable[[], tuple[StepChange, Exception | None]], list[int]]:
+    """An attempt that makes `runs` in order through `run_step_change`, and its call count."""
+    calls: list[int] = []
+
+    def attempt() -> tuple[StepChange, Exception | None]:
+        run = runs[len(calls)]
+        calls.append(1)
+        return run_step_change(run, step_prompt=BILLING, transfer_tool=TRANSFER)
+
+    return attempt, calls
+
+
+def _conclusive(run: tuple[StepChange, Exception | None]) -> bool:
+    return run[0] is not StepChange.INCONCLUSIVE
+
+
+def test_a_missing_transfer_fails_at_once_and_is_not_retried() -> None:
+    """A later run with the 400 must not mask a run in which triage never transferred."""
+    attempt, calls = _scripted(
+        [_answered_without_transfer, _transferred(thought=True, error=SIGNATURE_400)]
+    )
+
+    with pytest.raises(AssertionError, match=f"called {TRANSFER} 0 times"):
+        first_conclusive(attempt, _conclusive, attempts=3)
+    assert len(calls) == 1
+
+
+def test_a_run_without_thinking_is_retried_until_one_reproduces_the_400() -> None:
+    attempt, calls = _scripted(
+        [
+            _transferred(thought=False, error=None),
+            _transferred(thought=True, error=SIGNATURE_400),
+        ]
+    )
+
+    outcome, error = first_conclusive(attempt, _conclusive, attempts=3)
+
+    assert outcome is StepChange.REPRODUCED
+    assert error is SIGNATURE_400
+    assert len(calls) == 2
+
+
+def test_an_accepted_run_with_thinking_is_not_reproduced_and_not_retried() -> None:
+    attempt, calls = _scripted(
+        [_transferred(thought=True, error=None), _transferred(thought=True, error=SIGNATURE_400)]
+    )
+
+    outcome, error = first_conclusive(attempt, _conclusive, attempts=3)
+
+    assert outcome is StepChange.NOT_REPRODUCED
+    assert error is None
+    assert len(calls) == 1
