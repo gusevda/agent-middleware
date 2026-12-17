@@ -381,7 +381,10 @@ They run:
 The assertions check structure (which tools were called, how many transfers, that no error
 was raised, what each request to the model held), not the model's words. A failure that starts
 with `INCONCLUSIVE` means the model didn't think on the turn the test needed, so the run proved
-nothing; run it again. A failure that starts with `SCENARIO NOT EXERCISED` means billing didn't
+nothing; run it again. Haiku 5.5 decides on each turn whether to think, so each step-change
+test repeats a run in which triage didn't think, up to 5 runs in all, and fails as
+`INCONCLUSIVE` only if none of them thought. The first run in which triage thought decides
+the result, and any other failure ends the test at once. A failure that starts with `SCENARIO NOT EXERCISED` means billing didn't
 refund order 42, so the run couldn't check who triage is told did the refund; run it again. A
 failure that starts with `STEP-CHANGE 400 DID NOT REPRODUCE` means the first request after the
 step change carried triage's thinking block and the API accepted it, so the reason given above
@@ -389,12 +392,13 @@ for `StripThinkingMiddleware` needs revisiting before a release.
 
 **Cost, as an estimate.** A run makes about 25 model calls: about 5 for each of the two
 billing-and-back tests and the example, 4 for the double handoff, and 3 for each step-change
-test. Assuming about 1,500 input tokens
-and 1,000 output tokens (thinking included) per call, that is about 40,000 input and 25,000
-output tokens. At Haiku 5.5's public price for prompts up to 100,000 tokens ($0.10 per million
-input tokens, $0.50 per million output tokens), one run costs about $0.02, and stays under
-$0.10 even if the token estimate is off by a factor of four. Check the usage page of your
-Anthropic Console for the real figure.
+run. If both step-change tests use all 5 runs, that rises to about 50 calls. Assuming about
+1,500 input tokens and 1,000 output tokens (thinking included) per call, 25 calls are about
+40,000 input and 25,000 output tokens. At Haiku 5.5's public price for prompts up to 100,000
+tokens ($0.10 per million input tokens, $0.50 per million output tokens), one run costs about
+$0.02, about $0.04 at most when every step-change run is repeated, and stays under $0.20 even
+if the token estimate is off by a factor of four. Check the usage page of your Anthropic
+Console for the real figure.
 
 ## Exit plan
 

@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from enum import Enum
-from typing import Any
+from typing import Any, TypeVar
 from uuid import UUID
 
 import anthropic
@@ -15,6 +15,33 @@ from langchain_core.messages import AIMessage, BaseMessage, SystemMessage
 from examples import handoff_graph
 
 THINKING_TYPES = {"thinking", "redacted_thinking", "reasoning"}
+
+STEP_CHANGE_ATTEMPTS = 5
+"""How many runs a step-change test makes at most before it fails as inconclusive.
+
+Haiku 5.5 decides on each turn whether to think, and a step-change run shows something only
+when triage thought before it transferred.
+"""
+
+T = TypeVar("T")
+
+
+def first_conclusive(
+    attempt: Callable[[], T], conclusive: Callable[[T], bool], *, attempts: int
+) -> T:
+    """Call `attempt` until `conclusive` accepts its result, at most `attempts` times.
+
+    Return the first conclusive result, or the last result when none was. Only an inconclusive
+    result is retried: an error raised by `attempt` or `conclusive` propagates at once.
+    """
+    if attempts < 1:
+        raise ValueError(f"attempts must be at least 1, got {attempts}")
+    result = attempt()
+    for _ in range(attempts - 1):
+        if conclusive(result):
+            return result
+        result = attempt()
+    return result
 
 
 def thinking_model() -> ChatAnthropic:

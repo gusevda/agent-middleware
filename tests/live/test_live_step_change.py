@@ -20,7 +20,13 @@ import pytest
 # The library's own signature mentions an unparameterized generic, which strict mode reports.
 from langchain.agents import create_agent  # pyright: ignore[reportUnknownVariableType]
 from langchain.agents.middleware import AgentMiddleware, AgentState, ModelRequest, ModelResponse
-from langchain_core.messages import AnyMessage, HumanMessage, SystemMessage, ToolMessage
+from langchain_core.messages import (
+    AIMessage,
+    AnyMessage,
+    HumanMessage,
+    SystemMessage,
+    ToolMessage,
+)
 from langchain_core.runnables import RunnableConfig
 from langchain_core.tools import BaseTool, InjectedToolCallId, tool
 from langgraph.types import Command
@@ -28,9 +34,11 @@ from typing_extensions import NotRequired
 
 from agent_middleware import StripThinkingMiddleware
 from tests.live.support import (
+    STEP_CHANGE_ATTEMPTS,
     RequestRecorder,
     StepChange,
     classify_step_change,
+    first_conclusive,
     thinking_blocks,
     thinking_model,
     tool_call_names,
@@ -38,14 +46,21 @@ from tests.live.support import (
 
 pytestmark = pytest.mark.live
 
+# Haiku 5.5 decides on each turn whether to think. On a short, obvious request it mostly
+# doesn't, and a run without triage's thinking shows nothing, so the prompt asks for reasoning
+# and the request takes some to route.
 TRIAGE_PROMPT = (
-    "You are the triage step of a support team. When the customer's request is about a charge "
-    "or a refund, call transfer_to_billing."
+    "You are the triage step of a support team. Before you route a request, think through what "
+    "the customer is asking and which step should handle it. When the customer's request is "
+    "about a charge or a refund, call transfer_to_billing."
 )
 BILLING_PROMPT = (
     "You are the billing step of a support team. Refund duplicate charges with issue_refund."
 )
-REQUEST = "I was charged 20 twice for order 42. Please refund the duplicate charge of 20."
+REQUEST = (
+    "My card statement shows two charges of 20 for order 42, one on Monday and one on Tuesday, "
+    "but I placed that order only once. Please refund the duplicate charge of 20."
+)
 
 C1_NOT_REPRODUCED = (
     "STEP-CHANGE 400 DID NOT REPRODUCE: a thinking block from the triage step was sent to the "
@@ -56,9 +71,9 @@ C1_NOT_REPRODUCED = (
     "StripThinkingMiddleware and the README's wording can be revisited."
 )
 INCONCLUSIVE = (
-    "INCONCLUSIVE: the first request after the step change did not carry a thinking block on "
-    "triage's transfer (the model did not think before transferring), so this run could not "
-    "show the 400. Rerun the test."
+    f"INCONCLUSIVE: in all {STEP_CHANGE_ATTEMPTS} runs, triage's transfer carried no thinking "
+    "block (the model did not think before transferring), so no run could show whether "
+    "thinking crossing the step change gets the 400. Rerun the test."
 )
 
 
@@ -114,23 +129,35 @@ def _run(*, strip: bool, recorder: RequestRecorder) -> dict[str, Any]:
     return cast("dict[str, Any]", agent.invoke({"messages": [HumanMessage(REQUEST)]}, config))
 
 
-def test_step_change_without_strip_thinking_gets_the_400() -> None:
-    """Contrarian check: without `StripThinkingMiddleware` the step change gets the 400.
-
-    `classify_step_change` looks only at the first request after the step change; the free
-    tests in `tests/test_live_step_change_classify.py` cover it.
-    """
+def _run_without_strip() -> tuple[StepChange, Exception | None]:
+    """One run without `StripThinkingMiddleware`, classified, with the error it raised."""
     recorder = RequestRecorder()
     error: Exception | None = None
 
     try:
         _run(strip=False, recorder=recorder)
     except Exception as raised:
-        error = raised  # Classified below, and re-raised unless it is the signature 400.
+        error = raised  # Classified below, and re-raised by the test unless it is the 400.
 
     outcome = classify_step_change(
         recorder.requests, error, step_prompt=BILLING_PROMPT, transfer_tool="transfer_to_billing"
     )
+    return outcome, error
+
+
+def test_step_change_without_strip_thinking_gets_the_400() -> None:
+    """Contrarian check: without `StripThinkingMiddleware` the step change gets the 400.
+
+    `classify_step_change` looks only at the first request after the step change; the free
+    tests in `tests/test_live_step_change_classify.py` cover it. Only an inconclusive run is
+    repeated, up to `STEP_CHANGE_ATTEMPTS` runs; the first conclusive one decides.
+    """
+    outcome, error = first_conclusive(
+        _run_without_strip,
+        lambda run: run[0] is not StepChange.INCONCLUSIVE,
+        attempts=STEP_CHANGE_ATTEMPTS,
+    )
+
     if outcome is StepChange.OTHER_ERROR:
         assert error is not None
         raise error
@@ -141,19 +168,34 @@ def test_step_change_without_strip_thinking_gets_the_400() -> None:
     assert outcome is StepChange.REPRODUCED
 
 
-def test_step_change_with_strip_thinking_has_no_400() -> None:
+def _run_with_strip() -> tuple[AIMessage, RequestRecorder]:
+    """One run with `StripThinkingMiddleware`: triage's transfer and the recorded requests.
+
+    A 400 raises, and a wrong tool sequence fails an assertion, at once and on any attempt.
+    """
     recorder = RequestRecorder()
 
-    result = _run(strip=True, recorder=recorder)  # A 400 would raise here.
+    result = _run(strip=True, recorder=recorder)
 
     messages = cast("list[AnyMessage]", result["messages"])
     assert result["current_step"] == "billing"
     names = tool_call_names(messages)
     assert names.count("transfer_to_billing") == 1
     assert "issue_refund" in names
+    [transfer] = [m for m in messages if "transfer_to_billing" in tool_call_names([m])]
+    assert isinstance(transfer, AIMessage)
+    return transfer, recorder
+
+
+def test_step_change_with_strip_thinking_has_no_400() -> None:
+    transfer, recorder = first_conclusive(
+        _run_with_strip,
+        lambda run: bool(thinking_blocks([run[0]])),
+        attempts=STEP_CHANGE_ATTEMPTS,
+    )
+
     # Triage thought before transferring, and state keeps that thinking; no request after the
     # step change carried any.
-    [transfer] = [m for m in messages if "transfer_to_billing" in tool_call_names([m])]
     assert thinking_blocks([transfer]), INCONCLUSIVE
     after_step_change = recorder.with_system_prefix(BILLING_PROMPT)
     assert after_step_change
